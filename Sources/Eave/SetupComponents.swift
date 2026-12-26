@@ -1,7 +1,8 @@
 import EaveDomain
 import SwiftUI
 
-// First-run setup (ADR 0027): the page layout, grouped rows and permission cards every step uses.
+// First-run setup (ADR 0027): the page layout, grouped rows, permission cards, entrance motion and buttons every step
+// uses.
 
 /// One step: the step's content, chosen by step.
 struct SetupStepView: View {
@@ -13,8 +14,13 @@ struct SetupStepView: View {
     var body: some View {
         switch step {
         case .welcome: SetupWelcomeStep(setup: setup, close: close)
+        case .notch: SetupYourNotchStep(notch: services.notch, notched: services.hasNotchedDisplay)
+        case .google: SetupGoogleStep(google: services.googleActions)
+        case .extras: SetupExtrasStep(setup: setup, services: services)
+        case .tour: SetupTourStep(setup: setup, services: services, close: close)
+        case .finish: SetupFinishStep(setup: setup, services: services)
         case .basics: SetupBasicsStep(services: services)
-        case .notch: SetupNotchStep(notch: services.notch)
+        case .notchOptions: SetupNotchStep(notch: services.notch)
         case .modules: SetupModulesStep(notch: services.notch)
         case .activities: SetupActivitiesStep(notch: services.notch)
         case .focus: SetupFocusStep(model: services.model)
@@ -23,12 +29,11 @@ struct SetupStepView: View {
         case .media: SetupMediaStep(notch: services.notch)
         case .shelf: SetupShelfStep(notch: services.notch)
         case .privacy: SetupPrivacyStep(notch: services.notch)
-        case .finish: SetupFinishStep(setup: setup, services: services, close: close)
         }
     }
 }
 
-/// A settings step: an illustration, a title and a line of copy, then the live controls.
+/// A Customize More step: an illustration, a title and a line of copy, then the live controls.
 struct SetupPage<Illustration: View, Content: View>: View {
     let step: SetupStep
     let title: String
@@ -68,15 +73,140 @@ struct SetupPage<Illustration: View, Content: View>: View {
             }
         }
         .padding(.horizontal, SetupLayout.inset)
-        .padding(.top, SetupLayout.top)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }
 
+/// A quick-start screen under the stage: a title and a line of copy, then its content, each entering a beat apart.
+struct SetupQuickPage<Accessory: View, Content: View>: View {
+    let title: String
+    let subtitle: String
+    @ViewBuilder var accessory: Accessory
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: JSpace.l) {
+            HStack(alignment: .top, spacing: JSpace.m) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).font(JFont.title)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(subtitle).font(JFont.secondary).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                accessory
+            }
+            .setupEntrance(0)
+            content
+        }
+        .padding(.horizontal, SetupLayout.inset + 4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+}
+
+extension SetupQuickPage where Accessory == EmptyView {
+    init(title: String, subtitle: String, @ViewBuilder content: () -> Content) {
+        self.init(title: title, subtitle: subtitle, accessory: { EmptyView() }, content: content)
+    }
+}
+
 enum SetupLayout {
-    static let inset: CGFloat = 28
-    static let top: CGFloat = 22
+    static let inset: CGFloat = 32
+    static let topBar: CGFloat = 40
+    static let stageGap: CGFloat = 20
     static let illustrationHeight: CGFloat = 150
+
+    /// The stage's height on each quick-start screen. It springs between them with the page.
+    static func stageHeight(_ step: SetupStep) -> CGFloat {
+        switch step {
+        case .welcome: 300
+        case .notch: 244
+        case .google: 176
+        case .extras: 96
+        case .tour: 204
+        case .finish: 150
+        default: illustrationHeight
+        }
+    }
+}
+
+// MARK: Entrance and buttons
+
+/// Content arrives a beat after its page: it rises a few points and fades in, ordered by `order`. Under Reduce Motion
+/// it only fades, and the gallery shows it at rest.
+private struct SetupEntrance: ViewModifier {
+    let order: Int
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.galleryOpaqueGlass) private var gallery
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown || reduceMotion ? 0 : 10)
+            .onAppear {
+                guard !shown else { return }
+                guard !gallery else {
+                    shown = true
+                    return
+                }
+                withAnimation(reduceMotion ? .easeOut(duration: 0.2)
+                              : .spring(response: 0.45, dampingFraction: 0.86).delay(0.08 + Double(order) * 0.05)) {
+                    shown = true
+                }
+            }
+    }
+}
+
+extension View {
+    func setupEntrance(_ order: Int) -> some View { modifier(SetupEntrance(order: order)) }
+}
+
+/// The big button a screen is built around (Get Started, Continue with Google, Show Me Around): a tinted capsule that
+/// presses in and springs back, and brightens under the pointer.
+struct SetupHeroButtonStyle: ButtonStyle {
+    var tint: Color = JColor.accent
+
+    func makeBody(configuration: Configuration) -> some View {
+        SetupHeroButton(configuration: configuration, tint: tint)
+    }
+}
+
+private struct SetupHeroButton: View {
+    let configuration: ButtonStyleConfiguration
+    let tint: Color
+    @State private var hovered = false
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        configuration.label
+            .font(JFont.headline)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 22)
+            .frame(minHeight: 40)
+            .background {
+                Capsule()
+                    .fill(tint.gradient)
+                    .brightness(configuration.isPressed ? -0.06 : hovered ? 0.05 : 0)
+                    .shadow(color: tint.opacity(configuration.isPressed ? 0.15 : 0.32), radius: configuration.isPressed ? 3 : 8, y: 3)
+            }
+            .overlay {
+                if contrast == .increased { Capsule().strokeBorder(.primary.opacity(0.6)) }
+            }
+            .opacity(enabled ? 1 : 0.45)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.965 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
+            .animation(.easeOut(duration: 0.15), value: hovered)
+            .contentShape(Capsule())
+            .onHover { hovered = $0 && enabled }
+    }
+}
+
+extension ButtonStyle where Self == SetupHeroButtonStyle {
+    static var setupHero: SetupHeroButtonStyle { SetupHeroButtonStyle() }
+    static func setupHero(_ tint: Color) -> SetupHeroButtonStyle { SetupHeroButtonStyle(tint: tint) }
 }
 
 /// Rows in one rounded card, divided by hairlines, with an optional caption above.

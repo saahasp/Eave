@@ -734,79 +734,255 @@ const CONFIG = {
     activate('closed');
   }
 
-  /* ---------- Guided setup: a step list that plays through the twelve steps ---------- */
-  const setupWin = $('[data-setup]');
-  if (setupWin) {
-    const items = $$('[data-setup-step]', setupWin);
-    const total = items.length;
-    const title = $('[data-setup-title]', setupWin);
-    const text = $('[data-setup-text]', setupWin);
-    const kicker = $('[data-setup-kicker]', setupWin);
-    const count = $('[data-setup-count]', setupWin);
-    const meter = $('[data-setup-meter]', setupWin);
-    const chipIcon = $('[data-setup-icon]', setupWin);
-    const chip = $('[data-setup-chip]', setupWin);
-    const railEl = $('[data-setup-rail]', setupWin);
-    const main = $('.sw-main', setupWin);
-    const playBtn = $('[data-setup-play]');
-    railEl.innerHTML = items.map(() => '<i></i>').join('');
-    const segs = $$('i', railEl);
+  /* ---------- Shared autoplay for the quick start and the tour demos ----------
+     Plays only while on screen and the tab is visible, holds while the pointer or focus is inside, and starts paused
+     under Reduce Motion. */
+  function autoplay({ el, playBtn, labels, total, show, durationOf }) {
     let cur = -1, playing = !reduce, visible = false, held = false, timerId = 0;
-    setupWin.classList.add('is-live');
-
-    const syncPlay = () => {
+    const api = {
+      get cur() { return cur; },
+      get playing() { return playing; },
+      schedule() {
+        clearTimeout(timerId);
+        if (!playing || !visible || held || document.hidden) return;
+        timerId = setTimeout(() => api.go(cur + 1), durationOf(cur));
+      },
+      go(i, user = false) {
+        i = (i + total) % total;
+        const from = cur;
+        cur = i;
+        show(i, from, playing && !user);
+        if (user) { playing = false; sync(); }
+        api.schedule();
+      },
+      pause() { playing = false; sync(); api.schedule(); },
+    };
+    const sync = () => {
       if (!playBtn) return;
       playBtn.setAttribute('aria-pressed', String(playing));
-      playBtn.innerHTML = `${icon(playing ? 'pause' : 'play')}<span>${playing ? 'Pause the walkthrough' : 'Play the walkthrough'}</span>`;
+      playBtn.innerHTML = `${icon(playing ? 'pause' : 'play')}<span>${playing ? labels[0] : labels[1]}</span>`;
     };
-    const schedule = () => {
-      clearTimeout(timerId);
-      if (!playing || !visible || held || document.hidden) return;
-      timerId = setTimeout(() => show(cur + 1), cur === total - 1 ? 4200 : 2600);
+    playBtn?.addEventListener('click', () => {
+      playing = !playing; sync();
+      if (playing) api.go(cur === total - 1 ? 0 : cur + 1); else api.schedule();
+    });
+    el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { held = true; api.schedule(); } });
+    el.addEventListener('pointerleave', () => { held = false; api.schedule(); });
+    el.addEventListener('focusin', () => { held = true; api.schedule(); });
+    el.addEventListener('focusout', () => { held = false; api.schedule(); });
+    document.addEventListener('visibilitychange', () => api.schedule());
+    new IntersectionObserver(([en]) => { visible = en.isIntersecting; api.schedule(); }, { threshold: 0.35 }).observe(el);
+    mqReduce.addEventListener('change', () => { if (reduce) api.pause(); });
+    sync();
+    return api;
+  }
+
+  /* ---------- Quick start: five screens after Welcome, with the app's slim progress bar ---------- */
+  const setupWin = $('[data-setup]');
+  if (setupWin) {
+    const screens = $$('[data-setup-step]', setupWin);
+    const goBtns = $$('[data-setup-go]');
+    const count = $('[data-setup-count]', setupWin);
+    const tourLabel = $('.swi--tour b', setupWin);
+    const tourStops = ['Hover to peek', 'Click to pin', 'Swipe for next track', '⌃⌥Space', 'Menu bar icon'];
+    // Beats within each screen, in ms after it appears: the switch flips, Google connects, the Canvas how-to plays.
+    const BEATS = { welcome: [], notch: [700, 1600], google: [900, 2300], extras: [1000, 2000, 2900, 3900], tour: [900, 1800, 2700, 3600], finish: [] };
+    const FINAL = { notch: 2, google: 2, extras: 4, tour: 4 };
+    const DUR = { welcome: 3400, notch: 3400, google: 4000, extras: 5400, tour: 4800, finish: 4400 };
+    let beatTimers = [];
+    const setBeat = (name, b) => {
+      setupWin.dataset.beat = String(b);
+      if (name === 'tour' && tourLabel) tourLabel.textContent = tourStops[b] || tourStops[0];
     };
-    const show = (i, user = false) => {
-      i = (i + total) % total;
-      if (i === cur) return;
-      const dir = i > cur ? 1 : -1;
-      cur = i;
-      const li = items[i];
-      items.forEach((el, k) => {
-        el.classList.toggle('is-current', k === i);
-        el.classList.toggle('is-done', k < i);
-        const b = $('button', el);
-        if (k === i) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
-      });
-      segs.forEach((sg, k) => sg.classList.toggle('is-on', k <= i));
-      const label = `Step ${i + 1} of ${total}`;
-      kicker.textContent = label;
-      count.textContent = label;
-      meter.style.transform = `scaleX(${((i + 1) / total).toFixed(4)})`;
-      title.textContent = $('.sw-name', li).textContent;
-      text.textContent = $('p', li).textContent;
-      chipIcon.innerHTML = icon(li.dataset.icon);
-      chip.textContent = li.dataset.chip;
-      setupWin.dataset.current = li.dataset.setupStep;
-      if (!reduce) {
-        main.getAnimations().forEach((a) => a.cancel());
-        main.animate([
-          { opacity: 0, transform: `translateX(${dir * 28}px)`, filter: 'blur(6px)' },
-          { opacity: 1, transform: 'none', filter: 'none' },
-        ], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    const api = autoplay({
+      el: setupWin, playBtn: $('[data-setup-play]'), labels: ['Pause the quick start', 'Play the quick start'], total: screens.length,
+      durationOf: (i) => DUR[screens[i]?.dataset.setupStep] || 3400,
+      show(i, from, animate) {
+        const name = screens[i].dataset.setupStep;
+        beatTimers.forEach(clearTimeout); beatTimers = [];
+        setupWin.classList.remove('is-bloom');
+        setupWin.dataset.current = name;
+        screens.forEach((s, k) => s.classList.toggle('is-current', k === i));
+        goBtns.forEach((b, k) => { if (k === i) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
+        setupWin.style.setProperty('--p', (i / (screens.length - 1)).toFixed(4));
+        count.textContent = `${Math.max(1, i)} of ${screens.length - 1}`;
+        if (animate && !reduce) {
+          setBeat(name, 0);
+          (BEATS[name] || []).forEach((t, k) => beatTimers.push(setTimeout(() => setBeat(name, k + 1), t)));
+          if (name === 'welcome') beatTimers.push(setTimeout(() => setupWin.classList.add('is-bloom'), 500));
+          const dir = i > from || (from === screens.length - 1 && i === 0) ? 1 : -1;
+          screens[i].animate([{ opacity: 0, transform: `translateX(${dir * 24}px)` }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' });
+        } else {
+          // Paused, chosen by hand or Reduce Motion: show each screen's finished state.
+          setBeat(name, FINAL[name] ?? 0);
+          setupWin.classList.add('is-bloom');
+        }
+      },
+    });
+    goBtns.forEach((b) => b.addEventListener('click', () => api.go(+b.dataset.setupGo, true)));
+    api.go(0);
+  }
+
+  /* ---------- Guided tour: a spotlight, a self-drawing arrow and a card that advances when the step is done ---------- */
+  const coach = $('[data-coach]');
+  if (coach) {
+    const screenEl = $('.screen--coach', coach);
+    const scaler = $('.scaler', screenEl);
+    const card = $('[data-coach-card]', coach);
+    const els = {
+      count: $('[data-coach-count]', card), title: $('[data-coach-title]', card), text: $('[data-coach-text]', card),
+      hint: $('[data-coach-hint]', card), keys: $('[data-coach-keys]', card), next: $('[data-coach-next]', card),
+      spot: $('.ct-spot', coach), ring: $('.ct-ring', coach), path: $('.ct-arrow-path', coach), head: $('.ct-arrow-head', coach),
+      pointer: $('.ct-pointer', coach), burst: $('.ct-burst', coach), island: $('[data-coach-island]', coach), item: $('[data-coach-item]', coach),
+    };
+    const goBtns = $$('[data-coach-go]');
+    const W = 960, H = 600;
+    const STEPS = [
+      { title: 'This is your notch', text: 'Eave lives around the camera. Move your pointer here to open it.', hint: 'Move your pointer onto the notch', target: 'housing', island: 'closed', act: 'hover', result: { island: 'open' } },
+      { title: 'Click to keep it open', text: 'A hover preview closes when you move away. Click the notch to pin it open, and click again to close it.', hint: 'Click the notch', target: 'panel', island: 'open', act: 'click', result: { island: 'pinned' } },
+      { title: 'Switch modules', text: 'Each tab is a module: Focus, Tasks, Calendar, Music and more. Click a tab, scroll sideways, or press ⌘1–9 while it’s open.', hint: 'Pick another tab in the notch', target: 'tabs', island: 'pinned', act: 'tab', result: { island: 'tasks' } },
+      { title: 'Live activities', text: 'While something is happening the notch grows ears beside the camera: a timer ring, your next meeting, battery time left, or what’s playing.', target: 'ears', island: 'ears', act: 'next' },
+      { title: 'The command bar', text: 'Press ⌃⌥Space from any app to add a task, start a timer or jump anywhere in Eave.', hint: 'Press ⌃⌥Space', target: 'none', island: 'ears', act: 'keys', result: { cmd: true } },
+      { title: 'Menu bar and Today', text: 'Look for the Eave icon in your menu bar: your timer, what’s next and what’s due. Open Eave from it for the Today window and your whole day.', target: 'item', island: 'ears', act: 'item', result: { menu: true } },
+      { title: 'You’re ready', text: 'That’s the tour. Run it again any time from Help → Take the Tour or the Eave menu bar icon.', target: 'none', island: 'ears', act: 'done' },
+    ];
+    const DUR = [3600, 3600, 3600, 3800, 3800, 3800, 4200];
+    let timers = [];
+    const later = (ms, fn) => timers.push(setTimeout(fn, ms));
+    const narrow = () => coach.clientWidth < 760;
+    const scale = () => screenEl.clientWidth / W;
+
+    // Target rectangles in design units, from the island's known shapes or the menu bar item's measured box.
+    const rectFor = (target) => {
+      const cx = W / 2;
+      switch (target) {
+        case 'housing': return { x: cx - 75, y: 0, w: 150, h: 28, r: 12 };
+        case 'panel': return { x: cx - 180, y: 0, w: 360, h: 170, r: 26 };
+        case 'tabs': return { x: cx - 164, y: 24, w: 194, h: 42, r: 21 };
+        case 'ears': return { x: cx - 150, y: 0, w: 300, h: 28, r: 12 };
+        case 'item': {
+          const s = scale(), a = els.item.getBoundingClientRect(), b = scaler.getBoundingClientRect();
+          return { x: (a.left - b.left) / s - 4, y: 0, w: a.width / s + 8, h: 28, r: 8 };
+        }
+        default: return null;
       }
-      if (user) { playing = false; syncPlay(); }
-      schedule();
     };
-    items.forEach((li, k) => $('button', li).addEventListener('click', () => show(k, true)));
-    playBtn?.addEventListener('click', () => { playing = !playing; syncPlay(); if (playing && cur === total - 1) show(0); else schedule(); });
-    setupWin.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { held = true; schedule(); } });
-    setupWin.addEventListener('pointerleave', () => { held = false; schedule(); });
-    setupWin.addEventListener('focusin', () => { held = true; schedule(); });
-    setupWin.addEventListener('focusout', () => { held = false; schedule(); });
-    document.addEventListener('visibilitychange', schedule);
-    new IntersectionObserver(([en]) => { visible = en.isIntersecting; schedule(); }, { threshold: 0.4 }).observe(setupWin);
-    mqReduce.addEventListener('change', () => { if (reduce) { playing = false; syncPlay(); schedule(); } });
-    syncPlay();
-    show(0);
+    // Where the card sits for each target, in design units (wide layouts only).
+    const cardAt = (target, t, cw, ch) => {
+      if (!t) return { x: (W - cw) / 2, y: target === 'none' && cur === 4 ? 240 : (H - ch) / 2 };
+      if (target === 'panel' || target === 'tabs') return { x: t.x + t.w + 44, y: 150 };
+      if (target === 'item') return { x: t.x + t.w / 2 - cw + 30, y: 110 };
+      return { x: t.x + t.w / 2 + 50, y: 200 };
+    };
+    let cur = 0;
+
+    const setScene = ({ island, cmd = false, menu = false }) => {
+      if (island) coach.dataset.island = island;
+      if (cmd) coach.dataset.cmd = ''; else delete coach.dataset.cmd;
+      if (menu) coach.dataset.menu = ''; else delete coach.dataset.menu;
+    };
+    const place = (step, animateArrow) => {
+      const s = scale();
+      coach.style.setProperty('--s', s.toFixed(4));
+      const t = rectFor(step.target);
+      coach.dataset.target = t ? step.target : 'none';
+      const pad = 6;
+      const spot = t ? { x: t.x - pad, y: t.y - pad, w: t.w + pad * 2, h: t.h + pad * 2 } : { x: W / 2, y: H / 2, w: 0, h: 0 };
+      Object.assign(els.spot.style, { left: `${spot.x}px`, top: `${spot.y}px`, width: `${spot.w}px`, height: `${spot.h}px`, borderRadius: `${(t?.r ?? 0) + pad}px` });
+      Object.assign(els.ring.style, { left: `${spot.x}px`, top: `${spot.y}px`, width: `${spot.w}px`, height: `${spot.h}px`, borderRadius: `${(t?.r ?? 0) + pad}px` });
+      els.ring.classList.remove('is-swell'); void els.ring.offsetWidth; if (t && !reduce) els.ring.classList.add('is-swell');
+      const cw = card.offsetWidth, ch = card.offsetHeight;
+      let c = null;
+      if (!narrow()) {
+        c = cardAt(step.target, t, cw, ch);
+        c.x = clamp(c.x, 14, W - cw - 14); c.y = clamp(c.y, 40, H - ch - 14);
+        card.style.left = `${c.x * s}px`; card.style.top = `${c.y * s}px`;
+      } else { card.style.left = ''; card.style.top = ''; }
+      if (!t) return;
+      // One bowed cubic from the card's edge to just short of the target.
+      let sx, sy, ex, ey;
+      if (c && c.x > t.x + t.w) { sx = c.x - 8; sy = c.y + 34; ex = t.x + t.w + 10; ey = t.y + t.h / 2; }
+      else if (c) { sx = clamp(t.x + t.w / 2 + 30, c.x + 24, c.x + cw - 24); sy = c.y - 8; ex = t.x + t.w / 2 + 6; ey = t.y + t.h + 12; }
+      else { sx = t.x + t.w / 2 + (step.target === 'item' ? -40 : 40); sy = H - 16; ex = t.x + t.w / 2; ey = t.y + t.h + 12; }
+      const mx = (sx + ex) / 2, my = (sy + ey) / 2, dx = ex - sx, dy = ey - sy, len = Math.hypot(dx, dy) || 1;
+      const bow = 0.22 * len, kx = mx + (-dy / len) * bow, ky = my + (dx / len) * bow;
+      els.path.setAttribute('d', `M${sx.toFixed(1)} ${sy.toFixed(1)} C${kx.toFixed(1)} ${ky.toFixed(1)} ${kx.toFixed(1)} ${ky.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`);
+      const ang = Math.atan2(ey - ky, ex - kx) * 180 / Math.PI;
+      els.head.setAttribute('transform', `translate(${ex.toFixed(1)} ${ey.toFixed(1)}) rotate(${ang.toFixed(1)})`);
+      if (animateArrow && !reduce) {
+        els.path.getAnimations().forEach((a) => a.cancel());
+        els.head.getAnimations().forEach((a) => a.cancel());
+        els.path.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 650, easing: 'cubic-bezier(.3,.7,.2,1)', delay: 200, fill: 'backwards' });
+        els.head.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, delay: 780, fill: 'backwards' });
+        els.head.animate([{ translate: '0 0' }, { translate: `${(-Math.cos(ang * Math.PI / 180) * 5).toFixed(1)}px ${(-Math.sin(ang * Math.PI / 180) * 5).toFixed(1)}px` }, { translate: '0 0' }], { duration: 520, delay: 950, iterations: 3, easing: 'ease-in-out' });
+      }
+    };
+    const pointTo = (x, y, click) => {
+      els.pointer.classList.add('is-on');
+      els.pointer.style.left = `${x}px`; els.pointer.style.top = `${y}px`;
+      if (click) later(1000, () => { els.pointer.classList.remove('is-click'); void els.pointer.offsetWidth; els.pointer.classList.add('is-click'); });
+    };
+    const complete = (step) => {
+      if (step.result) setScene({ island: step.result.island || step.island, cmd: step.result.cmd, menu: step.result.menu });
+      els.hint.classList.add('is-done');
+      if (!reduce) card.animate([{ transform: `scale(${scale().toFixed(3)})` }, { transform: `scale(${(scale() * 1.03).toFixed(3)})` }, { transform: `scale(${scale().toFixed(3)})` }], { duration: 320, easing: 'ease-out' });
+    };
+    const burst = () => {
+      const colors = ['#22c3d6', '#ffb340', '#5fe0b0', '#b9a2ff', '#ff6b5e'];
+      $$('i', els.burst).forEach((d, k) => {
+        const a = (k / 10) * Math.PI * 2 + 0.3;
+        d.style.setProperty('--x', `${Math.cos(a) * (120 + (k % 3) * 40)}px`);
+        d.style.setProperty('--y', `${Math.sin(a) * (90 + (k % 2) * 50) - 30}px`);
+        d.style.setProperty('--c', colors[k % colors.length]);
+      });
+      els.burst.classList.remove('is-on'); void els.burst.offsetWidth; els.burst.classList.add('is-on');
+    };
+
+    const api = autoplay({
+      el: coach, playBtn: $('[data-coach-play]'), labels: ['Pause the tour', 'Play the tour'], total: STEPS.length,
+      durationOf: (i) => DUR[i] || 3600,
+      show(i, from, animate) {
+        cur = i;
+        const step = STEPS[i];
+        timers.forEach(clearTimeout); timers = [];
+        setScene({ island: step.island });
+        els.count.textContent = `Step ${i + 1} of ${STEPS.length}`;
+        els.title.textContent = step.title;
+        els.text.textContent = step.text;
+        els.hint.hidden = !step.hint;
+        els.hint.classList.remove('is-done');
+        if (step.hint) $('span', els.hint).textContent = step.hint;
+        els.keys.hidden = step.act !== 'keys';
+        $$('kbd', els.keys).forEach((k) => k.classList.remove('is-down'));
+        els.next.textContent = i === STEPS.length - 1 ? 'Finish' : 'Next';
+        goBtns.forEach((b, k) => { if (k === i) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
+        card.classList.remove('is-swap'); void card.offsetWidth; card.classList.add('is-swap');
+        place(step, true);
+        if (!animate || reduce) { els.pointer.classList.remove('is-on'); return; }
+        // Act out the step the way a person would, then let it complete itself.
+        const t = rectFor(step.target);
+        if (step.act === 'hover') { later(900, () => pointTo(t.x + t.w / 2, t.y + 12, false)); later(2000, () => complete(step)); }
+        if (step.act === 'click') { later(500, () => pointTo(W / 2 + 40, 120, true)); later(1600, () => complete(step)); }
+        if (step.act === 'tab') { later(500, () => pointTo(W / 2 - 180 + 22 + 36 + 14, 44, true)); later(1600, () => complete(step)); }
+        if (step.act === 'next') { els.pointer.classList.remove('is-on'); later(2900, () => { els.next.classList.add('is-press'); later(180, () => els.next.classList.remove('is-press')); }); }
+        if (step.act === 'keys') {
+          els.pointer.classList.remove('is-on');
+          $$('kbd', els.keys).forEach((k, n) => later(1100 + n * 280, () => k.classList.add('is-down')));
+          later(2100, () => complete(step));
+        }
+        if (step.act === 'item') { later(500, () => pointTo(t.x + t.w / 2, 12, true)); later(1600, () => complete(step)); }
+        if (step.act === 'done') { els.pointer.classList.remove('is-on'); later(300, burst); }
+      },
+    });
+    els.next.addEventListener('click', () => {
+      const step = STEPS[api.cur];
+      if (step.result) complete(step);
+      api.pause();
+      if (api.cur < STEPS.length - 1) setTimeout(() => api.go(api.cur + 1, true), reduce ? 0 : 260); else api.go(0, true);
+    });
+    goBtns.forEach((b) => b.addEventListener('click', () => api.go(+b.dataset.coachGo, true)));
+    new ResizeObserver(() => { if (api.cur >= 0) place(STEPS[api.cur], false); }).observe(coach);
+    api.go(0);
   }
 
   /* ---------- Clock ---------- */
@@ -830,7 +1006,7 @@ const CONFIG = {
 
   const sda = CSS.supports('animation-timeline: view()') && !reduce;
   root.classList.add(sda ? 'sda' : 'io');
-  $$('.section-head .lede, .tour-head .lede, .card, .privacy-demo, .setup-win, .setup-copy, .shot, .install-col, .faq-list, .download-hero .lede, .magnet-wrap').forEach((el) => el.classList.add('reveal'));
+  $$('.section-head .lede, .tour-head .lede, .card, .privacy-demo, .setup-win, .setup-copy, .ct-demo, .coach-copy, .shot, .install-col, .faq-list, .download-hero .lede, .magnet-wrap').forEach((el) => el.classList.add('reveal'));
   $$('.card').forEach((c, i) => { c.style.transitionDelay = ''; c.style.setProperty('--d', i % 3); });
   $$('.art-activities .mini').forEach((m, i) => m.style.setProperty('--d', i));
   $$('.art-keys kbd').forEach((kbd, i) => kbd.style.setProperty('--k', i));

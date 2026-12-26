@@ -10,6 +10,23 @@ public actor GoogleCredentials {
             self.id = id
             self.secret = secret
         }
+
+        /// A client whose ID ends in `.apps.googleusercontent.com` and whose secret is present, after trimming.
+        /// Returns nil for anything else, including unexpanded build settings such as `$(EAVE_GOOGLE_CLIENT_ID)` and
+        /// the `YOUR_…` placeholders in `config/GoogleClient.local.xcconfig.example`.
+        public static func validated(id: String, secret: String) -> DesktopClient? {
+            let id = id.trimmingCharacters(in: .whitespacesAndNewlines)
+            let secret = secret.trimmingCharacters(in: .whitespacesAndNewlines)
+            let suffix = ".apps.googleusercontent.com"
+            let idCharacters = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._")
+            let secretCharacters = idCharacters
+            guard id.hasSuffix(suffix), id.count > suffix.count, id.count <= 256,
+                  !id.hasPrefix("YOUR_"), !secret.hasPrefix("YOUR_"),
+                  id.unicodeScalars.allSatisfy(idCharacters.contains),
+                  !secret.isEmpty, secret.count <= 256,
+                  secret.unicodeScalars.allSatisfy(secretCharacters.contains) else { return nil }
+            return DesktopClient(id: id, secret: secret)
+        }
     }
 
     public struct Grant: Codable, Sendable {
@@ -18,14 +35,25 @@ public actor GoogleCredentials {
         public var refreshToken: String
         public var subject: String?
         public var email: String?
+        /// The scopes this refresh token carries, when they differ from the source's own read scopes. Set for
+        /// grants made by one combined Tasks and Calendar consent (ADR 0028). Grants saved before 2.7 have no
+        /// value and keep using the per-source scopes they were granted.
+        public var scopes: [String]?
 
         public init(connection: UUID = UUID(), client: DesktopClient, refreshToken: String,
-                    subject: String? = nil, email: String? = nil) {
+                    subject: String? = nil, email: String? = nil, scopes: [String]? = nil) {
             self.connection = connection
             self.client = client
             self.refreshToken = refreshToken
             self.subject = subject
             self.email = email
+            self.scopes = scopes
+        }
+
+        /// The scopes to expect when refreshing this grant: the stored combined scopes, else `defaults`.
+        public func scopes(defaultingTo defaults: [String]) -> [String] {
+            guard let scopes, !scopes.isEmpty else { return defaults }
+            return scopes
         }
     }
 
@@ -93,8 +121,30 @@ public actor GoogleCredentials {
         try keychain.set(JSONEncoder().encode(client), account: account("desktop-client"))
     }
 
+    /// The Desktop client the person imported, if any. See ``activeClient(bundled:)`` for the one to sign in with.
     public func client() throws -> DesktopClient? {
         try keychain.get(account: account("desktop-client")).map { try JSONDecoder().decode(DesktopClient.self, from: $0) }
+    }
+
+    /// Forgets the imported client, so new consents use the bundled client again. Existing grants keep their own
+    /// client and keep working.
+    public func removeImportedClient() throws {
+        try keychain.remove(account: account("desktop-client"))
+    }
+
+    /// The client new consents use: an imported client overrides the bundled one (ADR 0028).
+    public func activeClient(bundled: DesktopClient?) throws -> GoogleClientChoice? {
+        GoogleClientChoice.resolve(imported: try client(), bundled: bundled)
+    }
+
+    /// Saves a refresh token Google rotated during a refresh into every source grant that still holds `old`,
+    /// so Tasks and Calendar grants made by one consent stay in step.
+    public func rotateRefreshToken(from old: String, to new: String) throws {
+        var grants: [GoogleSource: Grant] = [:]
+        for source in GoogleSource.allCases { grants[source] = try grant(for: source) }
+        for (source, grant) in GoogleCombinedConsent.rotating(grants, from: old, to: new) {
+            try save(grant, for: source)
+        }
     }
 
     public func grant(for source: GoogleSource) throws -> Grant? {

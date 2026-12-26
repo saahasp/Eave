@@ -58,8 +58,8 @@ struct EaveSettingsView: View {
                     AppleReminderSettings(reminders: reminders)
                     Section {
                         DisclosureGroup("Manage Google test writes and personal approvals") {
-                            GoogleWriteSettings(writes: writes, hasClient: google.hasClient, readingConsent: google.authorizing != nil,
-                                                usesImportedClient: google.usesImportedClient(writes.grantClientID))
+                            GoogleWriteSettings(writes: writes, hasClient: google.hasClient, readingConsent: google.isAuthorizing,
+                                                clientDescription: google.clientDescription(writes.grantClientID))
                             GooglePersonalCollectionSettings(writes: writes)
                         }
                     } header: {
@@ -150,7 +150,7 @@ private struct GeneralSettings: View {
                     }
                 } label: {
                     Text("Guided setup")
-                    Text("Walk through the notch, modules, focus, notifications, accounts and privacy again.")
+                    Text("Run the quick start again, or choose Customize More… for every setting in detail.")
                 }
             } header: {
                 Text("Setup")

@@ -38,6 +38,10 @@ final class CommandPanelController: NSObject, NSWindowDelegate {
     @ObservationIgnored private var shortcutID: UInt32 = 0
     @ObservationIgnored var commitTask: Task<Void, Never>?
     var isCommitting: Bool { commitTask != nil }
+    /// Whether the command bar's panel is on screen. Observable, for the guided tour (ADR 0030).
+    private(set) var isShowing = false
+    /// The command bar's frame while it shows, for the guided tour's spotlight.
+    var frameOnScreen: CGRect? { panel?.frame }
 
     func start() {
         guard eventHandler == nil else { return }
@@ -144,6 +148,7 @@ final class CommandPanelController: NSObject, NSWindowDelegate {
         panel.contentView = host
         panel.setFrameOrigin(NSPoint(x: frame.midX - size.width / 2, y: frame.maxY - size.height - min(105, (frame.height - size.height) / 2)))
         self.panel = panel
+        isShowing = true
         NSApp.activate()
         panel.makeKeyAndOrderFront(nil)
         let fromOtherApp = previousApplication != nil
@@ -160,6 +165,7 @@ final class CommandPanelController: NSObject, NSWindowDelegate {
     func dismiss(restore: Bool = true) {
         guard let old = panel, !isCommitting else { return }
         panel = nil
+        isShowing = false
         keyHandler = nil
         old.delegate = nil
         old.orderOut(nil)

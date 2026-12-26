@@ -72,6 +72,12 @@
 		A27500000000000000000015 /* SetupStepsServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = A27500000000000000000005 /* SetupStepsServices.swift */; };
 		A27500000000000000000016 /* SetupStepsMore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A27500000000000000000006 /* SetupStepsMore.swift */; };
 		A27500000000000000000017 /* SetupIsland.swift in Sources */ = {isa = PBXBuildFile; fileRef = A27500000000000000000007 /* SetupIsland.swift */; };
+		A27600000000000000000013 /* SetupExtras.swift in Sources */ = {isa = PBXBuildFile; fileRef = A27600000000000000000003 /* SetupExtras.swift */; };
+		A27600000000000000000012 /* SetupQuickStart.swift in Sources */ = {isa = PBXBuildFile; fileRef = A27600000000000000000002 /* SetupQuickStart.swift */; };
+		A27600000000000000000011 /* SetupStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A27600000000000000000001 /* SetupStage.swift */; };
+		A29000000000000000000011 /* GuidedTour.swift in Sources */ = {isa = PBXBuildFile; fileRef = A29000000000000000000001 /* GuidedTour.swift */; };
+		A29000000000000000000012 /* GuidedTourOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = A29000000000000000000002 /* GuidedTourOverlay.swift */; };
+		A29000000000000000000013 /* GuidedTourSteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = A29000000000000000000003 /* GuidedTourSteps.swift */; };
 		A2600000000000000000100A /* NotchCameraModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2600000000000000000000A /* NotchCameraModule.swift */; };
 		A2600000000000000000100B /* NotchShelfModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2600000000000000000000B /* NotchShelfModule.swift */; };
 		A2600000000000000000100C /* NotchClipboardModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2600000000000000000000C /* NotchClipboardModule.swift */; };
@@ -154,6 +160,12 @@
 		A27500000000000000000005 /* SetupStepsServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/SetupStepsServices.swift; sourceTree = "<group>"; };
 		A27500000000000000000006 /* SetupStepsMore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/SetupStepsMore.swift; sourceTree = "<group>"; };
 		A27500000000000000000007 /* SetupIsland.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/SetupIsland.swift; sourceTree = "<group>"; };
+		A27600000000000000000003 /* SetupExtras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/SetupExtras.swift; sourceTree = "<group>"; };
+		A27600000000000000000002 /* SetupQuickStart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/SetupQuickStart.swift; sourceTree = "<group>"; };
+		A27600000000000000000001 /* SetupStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/SetupStage.swift; sourceTree = "<group>"; };
+		A29000000000000000000001 /* GuidedTour.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/GuidedTour.swift; sourceTree = "<group>"; };
+		A29000000000000000000002 /* GuidedTourOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/GuidedTourOverlay.swift; sourceTree = "<group>"; };
+		A29000000000000000000003 /* GuidedTourSteps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/GuidedTourSteps.swift; sourceTree = "<group>"; };
 		A2600000000000000000000A /* NotchCameraModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchCameraModule.swift; sourceTree = "<group>"; };
 		A2600000000000000000000B /* NotchShelfModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchShelfModule.swift; sourceTree = "<group>"; };
 		A2600000000000000000000C /* NotchClipboardModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchClipboardModule.swift; sourceTree = "<group>"; };
@@ -249,6 +261,12 @@
 				A27500000000000000000005 /* SetupStepsServices.swift */,
 				A27500000000000000000006 /* SetupStepsMore.swift */,
 				A27500000000000000000007 /* SetupIsland.swift */,
+				A27600000000000000000003 /* SetupExtras.swift */,
+				A27600000000000000000002 /* SetupQuickStart.swift */,
+				A27600000000000000000001 /* SetupStage.swift */,
+				A29000000000000000000001 /* GuidedTour.swift */,
+				A29000000000000000000002 /* GuidedTourOverlay.swift */,
+				A29000000000000000000003 /* GuidedTourSteps.swift */,
 				A2600000000000000000000A /* NotchCameraModule.swift */,
 				A2600000000000000000000B /* NotchShelfModule.swift */,
 				A2600000000000000000000C /* NotchClipboardModule.swift */,
@@ -409,6 +427,12 @@
 				A27500000000000000000015 /* SetupStepsServices.swift in Sources */,
 				A27500000000000000000016 /* SetupStepsMore.swift in Sources */,
 				A27500000000000000000017 /* SetupIsland.swift in Sources */,
+				A27600000000000000000013 /* SetupExtras.swift in Sources */,
+				A27600000000000000000012 /* SetupQuickStart.swift in Sources */,
+				A27600000000000000000011 /* SetupStage.swift in Sources */,
+				A29000000000000000000011 /* GuidedTour.swift in Sources */,
+				A29000000000000000000012 /* GuidedTourOverlay.swift in Sources */,
+				A29000000000000000000013 /* GuidedTourSteps.swift in Sources */,
 				A2600000000000000000100A /* NotchCameraModule.swift in Sources */,
 				A2600000000000000000100B /* NotchShelfModule.swift in Sources */,
 				A2600000000000000000100C /* NotchClipboardModule.swift in Sources */,

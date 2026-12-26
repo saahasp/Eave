@@ -66,6 +66,7 @@ public enum LoopbackOAuth {
                         guard let authorization else { continue }
                         do { return (authorization, try authorization.code(from: url)) }
                         catch OAuthAuthorization.Failure.denied { throw OAuthAuthorization.Failure.denied }
+                        catch OAuthAuthorization.Failure.blocked(let reason) { throw OAuthAuthorization.Failure.blocked(reason) }
                         catch { continue }
                     case .failure: throw OAuthAuthorization.Failure.unavailable
                     }

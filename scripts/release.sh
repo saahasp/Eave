@@ -9,6 +9,10 @@
 # Environment:
 #   EAVE_RELEASE_ARCHS       Architectures to build (default "arm64 x86_64").
 #   EAVE_DMG_SKIP_FINDER=1   Skip the Finder window layout, for sessions without Finder automation.
+#   EAVE_GOOGLE_CLIENT_ID     Optional. The maintainer's Google Desktop OAuth client ID, bundled so the release
+#   EAVE_GOOGLE_CLIENT_SECRET offers one-click "Continue with Google" (ADR 0028). Set both or neither. Without them
+#                             the release uses config/GoogleClient.local.xcconfig if present, else the import flow.
+#   EAVE_REQUIRE_GOOGLE_CLIENT=1  Fail unless a Google client is bundled.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root="$PWD"
@@ -40,6 +44,20 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Optional bundled Google client. Validated here; the values are never printed.
+google_settings=()
+if [[ -n "${EAVE_GOOGLE_CLIENT_ID:-}" || -n "${EAVE_GOOGLE_CLIENT_SECRET:-}" ]]; then
+    google_client="$(scripts/google-client.sh)" || fail "The Google client in the environment is invalid."
+    google_settings=(EAVE_GOOGLE_CLIENT_ID="$(sed -n 1p <<<"$google_client")"
+                     EAVE_GOOGLE_CLIENT_SECRET="$(sed -n 2p <<<"$google_client")")
+    step "Bundling the Google client from the environment"
+elif [[ -f config/GoogleClient.local.xcconfig ]]; then
+    scripts/google-client.sh >/dev/null || fail "config/GoogleClient.local.xcconfig is invalid."
+    step "Bundling the Google client from config/GoogleClient.local.xcconfig"
+else
+    step "No Google client to bundle; the release uses the import flow"
+fi
+
 # 1. Clean Release build, ad-hoc signed, no team, hardened runtime, public identifier.
 step "Building Eave $version ($build_number) for $archs"
 rm -rf "$derived"
@@ -53,6 +71,7 @@ xcodebuild -project Eave.xcodeproj -scheme EaveDev -configuration Release \
     OTHER_SWIFT_FLAGS="\$(inherited) -file-prefix-map $PWD=." \
     OTHER_CFLAGS="\$(inherited) -ffile-prefix-map=$PWD=." \
     DEPLOYMENT_POSTPROCESSING=YES STRIP_INSTALLED_PRODUCT=YES STRIP_STYLE=non-global \
+    ${google_settings[@]+"${google_settings[@]}"} \
     clean build >&2
 app="$derived/Build/Products/Release/Eave.app"
 [[ -d "$app" ]] || fail "The build did not produce $app."
@@ -78,6 +97,17 @@ codesign --display --entitlements :- "$app" 2>/dev/null | plutil -convert xml1 -
 plutil -convert xml1 -o "$work/expected.plist" config/Eave.entitlements
 cmp -s "$work/signed.plist" "$work/expected.plist" ||
     fail "Signed entitlements differ from config/Eave.entitlements: $(diff "$work/expected.plist" "$work/signed.plist" || true)"
+bundled_id="$(/usr/libexec/PlistBuddy -c 'Print :EaveGoogleClientID' "$app/Contents/Info.plist" 2>/dev/null || true)"
+bundled_secret="$(/usr/libexec/PlistBuddy -c 'Print :EaveGoogleClientSecret' "$app/Contents/Info.plist" 2>/dev/null || true)"
+if [[ -n "$bundled_id" || -n "$bundled_secret" ]]; then
+    EAVE_GOOGLE_CLIENT_ID="$bundled_id" EAVE_GOOGLE_CLIENT_SECRET="$bundled_secret" scripts/google-client.sh >/dev/null ||
+        fail "Info.plist has an invalid bundled Google client."
+    step "Bundled Google client: yes (one-click sign-in)"
+else
+    [[ "${EAVE_REQUIRE_GOOGLE_CLIENT:-0}" != 1 ]] || fail "EAVE_REQUIRE_GOOGLE_CLIENT=1, but no Google client was bundled."
+    step "Bundled Google client: no (import flow)"
+fi
+unset bundled_id bundled_secret
 binary_archs="$(lipo -archs "$app/Contents/MacOS/Eave")"
 for arch in $archs; do
     [[ " $binary_archs " == *" $arch "* ]] || fail "The binary lacks $arch (has $binary_archs)."

@@ -5,7 +5,7 @@ struct GoogleWriteSettings: View {
     let writes: GoogleWrites
     let hasClient: Bool
     let readingConsent: Bool
-    let usesImportedClient: Bool?
+    let clientDescription: String?
     @State private var taskListID: String?
     @State private var calendarID: String?
     @State private var confirmed = false
@@ -15,8 +15,8 @@ struct GoogleWriteSettings: View {
             if let account = writes.email {
                 LabeledContent("Google account", value: account)
             }
-            if let usesImportedClient {
-                Text(usesImportedClient ? "Test writes · Imported OAuth client" : "Test writes · Previous OAuth client")
+            if let clientDescription {
+                Text("Test writes · \(clientDescription)")
                     .font(.caption).foregroundStyle(.secondary)
             }
             if let selection = writes.selection {
@@ -45,7 +45,7 @@ struct GoogleWriteSettings: View {
             if let message = writes.message {
                 Text(message).font(.callout).foregroundStyle(.secondary)
             } else if !hasClient && writes.email == nil {
-                Text("Import Desktop OAuth JSON under Google connections first.")
+                Text("Set up Google in Settings → Accounts first.")
                     .font(.callout).foregroundStyle(.secondary)
             }
         }

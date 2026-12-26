@@ -17,6 +17,8 @@ if [[ -n "$profile" && "$identity" == "-" ]]; then
 fi
 
 bundle_identifier="$(scripts/bundle-identifier.sh)"
+# Optional bundled Google client (ADR 0028), from the environment or config/GoogleClient.local.xcconfig.
+google_client="$(scripts/google-client.sh)"
 scripts/swift-local.sh build --configuration "$configuration" --product Eave
 bin_dir="$(scripts/swift-local.sh build --configuration "$configuration" --show-bin-path)"
 output="$PWD/.build/app/$configuration"
@@ -35,6 +37,14 @@ cp config/Info.plist "$staged_bundle/Contents/Info.plist"
 # Xcode expands $(PRODUCT_BUNDLE_IDENTIFIER) in Info.plist. This SwiftPM bundle substitutes the resolved value.
 plutil -replace CFBundleIdentifier -string "$bundle_identifier" "$staged_bundle/Contents/Info.plist"
 plutil -replace CFBundleURLTypes.0.CFBundleURLName -string "$bundle_identifier" "$staged_bundle/Contents/Info.plist"
+# Xcode also expands $(EAVE_GOOGLE_CLIENT_ID) and $(EAVE_GOOGLE_CLIENT_SECRET). Fill them, or drop the keys.
+if [[ -n "$google_client" ]]; then
+    plutil -replace EaveGoogleClientID -string "$(sed -n 1p <<<"$google_client")" "$staged_bundle/Contents/Info.plist"
+    plutil -replace EaveGoogleClientSecret -string "$(sed -n 2p <<<"$google_client")" "$staged_bundle/Contents/Info.plist"
+else
+    plutil -remove EaveGoogleClientID "$staged_bundle/Contents/Info.plist"
+    plutil -remove EaveGoogleClientSecret "$staged_bundle/Contents/Info.plist"
+fi
 if [[ -n "$profile" ]]; then
     install -m 644 "$profile" "$staged_bundle/Contents/embedded.provisionprofile"
 fi

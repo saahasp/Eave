@@ -71,9 +71,13 @@ struct SetupIslandEars<Leading: View, Trailing: View>: View {
     }
 }
 
+/// How the desktop's Eave menu bar item looks: plain, highlighted for the tour, or with its menu open.
+enum SetupStatusItem: Equatable { case plain, highlighted, open }
+
 /// A desktop with a menu bar and the island at the top center.
 struct SetupScreen<Island: View>: View {
     var tint: Color = Color(nsColor: .systemIndigo)
+    var statusItem = SetupStatusItem.plain
     @ViewBuilder var island: Island
 
     var body: some View {
@@ -85,6 +89,7 @@ struct SetupScreen<Island: View>: View {
                 item(Text("File"))
                 item(Text("Edit"))
                 Spacer()
+                item(eaveItem)
                 item(Image(systemName: "wifi"))
                 item(Image(systemName: "battery.75percent"))
                 Text("Tue 10:30")
@@ -99,6 +104,26 @@ struct SetupScreen<Island: View>: View {
         .coordinateSpace(.named(setupScreenSpace))
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
         .onPreferenceChange(SetupIslandWidthKey.self) { islandWidth = $0 }
+    }
+
+    /// Eave's own menu bar item: the timer glyph, with a highlight and a small menu for the tour.
+    private var eaveItem: some View {
+        Image(systemName: "timer")
+            .padding(.horizontal, 4)
+            .padding(.vertical, 2)
+            .background {
+                if statusItem != .plain {
+                    RoundedRectangle(cornerRadius: 4).fill(.white.opacity(statusItem == .open ? 0.3 : 0.2))
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                if statusItem == .open {
+                    SetupStatusMenu()
+                        .offset(x: 12, y: 22)
+                        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topTrailing)))
+                }
+            }
+            .animation(SetupMotion.island, value: statusItem)
     }
 
     @State private var screenWidth: CGFloat = 0
@@ -176,5 +201,30 @@ struct SetupModuleStrip: View {
                     }
             }
         }
+    }
+}
+
+/// The menu bar extra's menu, drawn small for the tour.
+private struct SetupStatusMenu: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 6) {
+                Image(systemName: "timer").foregroundStyle(JColor.focus)
+                Text("25:00").font(.system(size: 11, weight: .semibold, design: .rounded)).monospacedDigit()
+                Spacer(minLength: 0)
+                Image(systemName: "play.circle.fill").foregroundStyle(JColor.focus)
+            }
+            Divider().overlay(.white.opacity(0.15))
+            ForEach(["Open Today", "Command Bar…", "Settings…"], id: \.self) { title in
+                Text(title).font(.system(size: 9.5))
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(8)
+        .frame(width: 140, alignment: .leading)
+        .background(Color(white: 0.16).opacity(0.96), in: .rect(cornerRadius: 8))
+        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.12)) }
+        .shadow(color: .black.opacity(0.3), radius: 8, y: 4)
+        .fixedSize()
     }
 }

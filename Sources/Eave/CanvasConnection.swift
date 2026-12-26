@@ -61,6 +61,15 @@ final class CanvasConnection {
         restored = true
     }
 
+    /// Preview only (`--render-gallery`): no feed connected yet, for setup's Add More card. It never fetches or reads
+    /// or writes Keychain or the cache.
+    static func previewDisconnected() -> CanvasConnection {
+        let connection = CanvasConnection()
+        connection.previewing = true
+        connection.restored = true
+        return connection
+    }
+
     var connected: Bool { connectionID != nil }
     var refreshing: Bool { state == .refreshing || connecting }
     var failure: CanvasFeedClient.Failure? {

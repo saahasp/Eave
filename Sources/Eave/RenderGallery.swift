@@ -1,5 +1,6 @@
 import AppKit
 import EaveDomain
+import EavePlatform
 import SwiftUI
 
 /// Developer render gallery: `Eave --render-gallery <output-dir> [--appearance light|dark]`.
@@ -447,35 +448,81 @@ enum RenderGallery {
             ] + notchPlatform + Self.setupSurfaces(SetupServices(model: idle, google: google, writes: writes,
                                                                 reminders: reminders, canvas: canvas, notch: notch,
                                                                 commandBar: commandBar, nudges: nudges))
+                + RenderGallery.tourSurfaces()
         }
 
-        /// First-run setup (ADR 0027): every step at the window's fixed size. Progress is a preview value, so nothing is
-        /// saved. The notch is on, with a few modules shown, as after the Notch and Modules steps; `setup-notch-off` shows
-        /// the step as a fresh install first sees it.
+        /// First-run setup (ADR 0027): every quick-start screen and card state, and every Customize More step, at the
+        /// window's fixed size. Progress and the stage's beat are preview values, so nothing is saved or animates. The
+        /// notch is on, with a few modules shown; `setup-notch-off` shows Your Notch as a fresh install first sees it, and
+        /// `setup-notch-unnotched` as a Mac without a camera housing sees it.
+        /// Google states come from preview ``SetupGoogleActions``, and Canvas is disconnected for Add More.
         private static func setupSurfaces(_ base: SetupServices) -> [Surface] {
             let on = RenderGallery.reading([
                 "notch.enabled": true,
                 "notch.hidden": [NotchModule.countdowns, .camera, .clipboard, .notes, .system, .agents].map(\.rawValue),
                 "notch.knownModules": NotchModule.allCases.map(\.rawValue),
             ]) { NotchPreferences() }
-            func surface(_ name: String, step: SetupStep, notch: NotchPreferences) -> Surface {
+            let fresh = SetupServices(model: base.model, google: base.google, writes: base.writes, reminders: base.reminders,
+                                      canvas: CanvasConnection.previewDisconnected(), notch: on, commandBar: base.commandBar,
+                                      nudges: base.nudges, googleActions: .preview(), hasNotchedDisplay: true)
+            func progress(at step: SetupStep) -> SetupProgress {
                 var progress = SetupProgress()
-                for earlier in SetupStep.allCases where earlier.index < step.index {
+                let path = step.path == .quickStart ? SetupStep.quickStart : SetupStep.quickStart + SetupStep.customize
+                for earlier in path.prefix(while: { $0 != step }) {
                     progress.go(to: earlier)
-                    if earlier == .activities { progress.skip() } else { progress.advance() }
+                    if earlier == .google { progress.skip() } else { progress.advance() }
                 }
                 progress.go(to: step)
+                return progress
+            }
+            func surface(_ name: String, step: SetupStep, services: SetupServices = fresh, beat: Int = 0,
+                         expanded: SetupExtra? = nil, draft: String = "") -> Surface {
+                let progress = progress(at: step)
                 return Surface(name: name, width: SetupCoordinator.size.width, height: SetupCoordinator.size.height,
-                               defaults: RenderGallery.defaults([:]), content: { [progress] in
-                    AnyView(SetupView(setup: SetupCoordinator(preview: progress), services: services(notch)))
+                               defaults: RenderGallery.defaults([:]), content: {
+                    AnyView(SetupView(setup: SetupCoordinator(preview: progress, beat: beat, expandedExtra: expanded,
+                                                              canvasDraft: draft),
+                                      services: services))
                 })
             }
-            func services(_ notch: NotchPreferences) -> SetupServices {
-                SetupServices(model: base.model, google: base.google, writes: base.writes, reminders: base.reminders,
-                              canvas: base.canvas, notch: notch, commandBar: base.commandBar, nudges: base.nudges)
-            }
-            return SetupStep.allCases.map { surface("setup-\($0.rawValue)", step: $0, notch: on) }
-                + [surface("setup-notch-off", step: .notch, notch: base.notch)]
+            let connected = fresh.with(googleActions: .preview(signIn: .connected(sources: [.tasks, .calendar], missing: []),
+                                                               tasks: .connected, calendar: .connected))
+            return [
+                surface("setup-welcome", step: .welcome, beat: 2),
+                surface("setup-notch-off", step: .notch, services: fresh.with(notch: base.notch)),
+                surface("setup-notch", step: .notch),
+                surface("setup-notch-unnotched", step: .notch, services: fresh.with(hasNotchedDisplay: false)),
+                surface("setup-google", step: .google),
+                surface("setup-google-waiting", step: .google, services: fresh.with(googleActions: .preview(
+                    signIn: .waitingForBrowser, tasks: .waiting, calendar: .waiting))),
+                surface("setup-google-finishing", step: .google, services: fresh.with(googleActions: .preview(
+                    signIn: .finishing, tasks: .syncing, calendar: .syncing))),
+                surface("setup-google-connected", step: .google, services: fresh.with(googleActions: .preview(
+                    signIn: .connected(sources: [.tasks, .calendar], missing: []), tasks: .connected, calendar: .connected))),
+                surface("setup-google-partial", step: .google, services: fresh.with(googleActions: .preview(
+                    signIn: .connected(sources: [.tasks], missing: [.calendar]), tasks: .connected))),
+                surface("setup-google-failed", step: .google, services: fresh.with(googleActions: .preview(
+                    signIn: .failed(.declined)))),
+                surface("setup-google-key", step: .google, services: fresh.with(googleActions: .preview(needsClientFile: true))),
+                surface("setup-extras", step: .extras),
+                surface("setup-extras-canvas", step: .extras, beat: 1, expanded: .canvas),
+                surface("setup-extras-canvas-valid", step: .extras, beat: 2, expanded: .canvas,
+                        draft: "https://school.example.edu/feeds/calendars/user_example.ics"),
+                surface("setup-extras-canvas-invalid", step: .extras, expanded: .canvas, draft: "https://school.example.edu/calendar"),
+                surface("setup-extras-canvas-connected", step: .extras, services: base.with(googleActions: .preview()),
+                        expanded: .canvas),
+                surface("setup-extras-reminders", step: .extras, expanded: .reminders),
+                surface("setup-extras-notifications", step: .extras, expanded: .notifications),
+                surface("setup-extras-weather", step: .extras, expanded: .weather),
+                surface("setup-extras-music", step: .extras, expanded: .music),
+                surface("setup-tour", step: .tour, beat: 1),
+                surface("setup-tour-pin", step: .tour, beat: 3),
+                surface("setup-tour-swipe", step: .tour, beat: 5),
+                surface("setup-tour-command", step: .tour, beat: 7),
+                surface("setup-tour-menu", step: .tour, beat: 9),
+                surface("setup-tour-guided", step: .tour, services: fresh.with(startTour: .some({})), beat: 0),
+                surface("setup-finish", step: .finish, services: connected),
+            ] + SetupStep.customize.map { surface("setup-\($0.rawValue)", step: $0) }
         }
     }
 
@@ -813,4 +860,262 @@ private struct GalleryIslandShape: Shape {
 private struct TemplateOnlyBriefWriter: BriefWriter {
     struct Unavailable: Error {}
     func write(_ facts: DailyBrief.Facts) async throws -> String { throw Unavailable() }
+}
+
+// MARK: Guided tour (ADR 0030)
+
+extension RenderGallery {
+    /// Every tour step's overlay over a synthetic 1512 × 982 desktop with a fixture housing, laid out by the same
+    /// resolver and card measurement the live tour uses. `tour-*-celebrate` and `tour-7-done` freeze their bursts.
+    static func tourSurfaces() -> [Surface] {
+        let island = GuidedTourPlan.cards(surface: .island, shortcut: "⌃⌥Space")
+        let off = GuidedTourPlan.cards(surface: .off, shortcut: "⌃⌥Space")
+        let floating = GuidedTourPlan.cards(surface: .floating, shortcut: "⌃⌥Space")
+        func surface(_ name: String, cards: [GuidedTourCard], step: GuidedTourStep, desktop: GalleryTourDesktop.Notch,
+                     celebrate: Bool = false, burst: Double? = nil) -> Surface {
+            Surface(name: name, width: GalleryTourDesktop.size.width, height: GalleryTourDesktop.size.height,
+                    settle: .milliseconds(900), defaults: RenderGallery.defaults([:]), content: {
+                let index = cards.firstIndex { $0.step == step } ?? 0
+                let card = cards[index]
+                let scene = GalleryTourDesktop.scene(desktop)
+                let waiting = card.trigger != .manual
+                let draft = GuidedTourFrame(card: card, index: index, count: cards.count, cardRect: .zero,
+                                            waiting: waiting)
+                let point = celebrate ? GuidedTourResolver.celebrationPoint(for: cards[max(0, index - 1)].target,
+                                                                            scene: GalleryTourDesktop.scene(.closed))
+                                      : nil
+                let frame = GuidedTourResolver.frame(card: card, index: index, count: cards.count, waiting: waiting,
+                                                     scene: scene, cardSize: GuidedTourController.measure(draft),
+                                                     celebration: celebrate ? 1 : 0, celebrationPoint: point)
+                let stage = GuidedTourStage()
+                stage.frame = frame
+                stage.visible = true
+                return AnyView(ZStack {
+                    GalleryTourDesktop(notch: desktop)
+                    GuidedTourOverlayView(stage: stage, frozenBurst: burst)
+                }
+                .frame(width: GalleryTourDesktop.size.width, height: GalleryTourDesktop.size.height))
+            })
+        }
+        return [
+            surface("tour-1-notch", cards: island, step: .notch, desktop: .closed),
+            surface("tour-2-pin", cards: island, step: .pin, desktop: .open, celebrate: true, burst: 0.3),
+            surface("tour-3-modules", cards: island, step: .modules, desktop: .open),
+            surface("tour-3-modules-closed", cards: island, step: .modules, desktop: .closed),
+            surface("tour-4-activities", cards: island, step: .activities, desktop: .ears),
+            surface("tour-5-command-bar", cards: island, step: .commandBar, desktop: .closed),
+            surface("tour-6-menu-bar", cards: island, step: .menuBar, desktop: .closed),
+            surface("tour-7-done", cards: island, step: .done, desktop: .closed, burst: 0.38),
+            surface("tour-off", cards: off, step: .notch, desktop: .none),
+            surface("tour-floating", cards: floating, step: .notch, desktop: .floating),
+        ]
+    }
+}
+
+/// A synthetic desktop for tour renders: a wallpaper, a menu bar with made-up status items, a window, and the island
+/// in one of its states.
+struct GalleryTourDesktop: View {
+    enum Notch { case closed, open, ears, floating, none }
+
+    static let size = CGSize(width: 1512, height: 982)
+    static var menuBarHeight: CGFloat { GalleryFixtures.housing.height }
+    /// The Eave status item in the fake menu bar, in the desktop's top-left space.
+    static let eaveItem = CGRect(x: 1196, y: 0, width: 30, height: 32)
+
+    let notch: Notch
+    @Environment(\.colorScheme) private var colorScheme
+
+    static func geometry(_ notch: Notch) -> NotchGeometry? {
+        switch notch {
+        case .none: return nil
+        case .floating:
+            let screen = CGRect(origin: .zero, size: size)
+            return NotchGeometry(screen: screen, visible: CGRect(x: 0, y: 0, width: size.width, height: size.height - 24),
+                                 topInset: 0, left: nil, right: nil, allowUnnotched: true)
+        case .ears:
+            let item = NotchIslandLayout.Item(id: "gallery", priority: .live, width: .standard, hasTrailing: true)
+            return GalleryFixtures.islandGeometry(ears: NotchIslandLayout.resolve([item]).ears)
+        case .closed, .open:
+            return GalleryFixtures.islandGeometry()
+        }
+    }
+
+    @MainActor static func scene(_ notch: Notch) -> GuidedTourScene {
+        let screen = CGRect(origin: .zero, size: size)
+        return GuidedTourScene(screen: screen, menuBarHeight: notch == .floating ? 24 : menuBarHeight,
+                               geometry: geometry(notch), open: notch == .open,
+                               statusItem: GuidedTourSpace.screen(eaveItem, in: screen))
+    }
+
+    var body: some View {
+        let dark = colorScheme == .dark
+        let local = { (rect: CGRect) in GuidedTourSpace.local(rect, in: CGRect(origin: .zero, size: Self.size)) }
+        ZStack(alignment: .topLeading) {
+            wallpaper(dark: dark)
+            window(dark: dark)
+                .frame(width: 760, height: 470)
+                .position(x: 470, y: 600)
+            menuBar(dark: dark)
+            if let geometry = Self.geometry(notch) {
+                switch notch {
+                case .open:
+                    openIsland(local(geometry.expanded), band: geometry.housingBand)
+                case .floating:
+                    let tab = local(geometry.compact)
+                    Capsule().fill(Color(white: dark ? 0.12 : 0.1))
+                        .overlay { Image(systemName: "timer").font(.system(size: 13, weight: .semibold)).foregroundStyle(.cyan) }
+                        .frame(width: tab.width, height: tab.height)
+                        .position(x: tab.midX, y: tab.midY)
+                default:
+                    closedIsland(local(geometry.compact), ears: notch == .ears)
+                }
+            }
+            if notch != .floating, notch != .none { housing }
+        }
+        .frame(width: Self.size.width, height: Self.size.height)
+    }
+
+    private func wallpaper(dark: Bool) -> some View {
+        ZStack {
+            LinearGradient(colors: dark ? [Color(red: 0.07, green: 0.09, blue: 0.2), Color(red: 0.2, green: 0.1, blue: 0.27)]
+                                        : [Color(red: 0.62, green: 0.76, blue: 0.95), Color(red: 0.98, green: 0.8, blue: 0.72)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            Circle().fill((dark ? Color.purple : Color.white).opacity(dark ? 0.35 : 0.45))
+                .frame(width: 700).blur(radius: 120).offset(x: 380, y: 260)
+            Circle().fill((dark ? Color.teal : Color.orange).opacity(dark ? 0.25 : 0.3))
+                .frame(width: 600).blur(radius: 120).offset(x: -420, y: -180)
+        }
+        .frame(width: Self.size.width, height: Self.size.height)
+    }
+
+    private func menuBar(dark: Bool) -> some View {
+        let ink = dark ? Color.white : Color.black
+        return HStack(spacing: 18) {
+            Image(systemName: "apple.logo").font(.system(size: 14, weight: .medium))
+            Text("Finder").fontWeight(.bold)
+            ForEach(["File", "Edit", "View", "Go", "Window", "Help"], id: \.self) { Text($0) }
+            Spacer()
+        }
+        .font(.system(size: 13))
+        .foregroundStyle(ink.opacity(0.9))
+        .padding(.leading, 18)
+        .frame(width: Self.size.width, height: Self.menuBarHeight)
+        .background(Color(white: dark ? 0 : 1).opacity(dark ? 0.25 : 0.3))
+        .overlay(alignment: .topLeading) {
+            // Status items, from the Eave item to the clock.
+            let items = ["sparkles", "wifi", "battery.75percent", "magnifyingglass", "switch.2"]
+            HStack(spacing: 0) {
+                ForEach(Array(items.enumerated()), id: \.offset) { index, symbol in
+                    Image(systemName: index == 0 ? "timer" : symbol)
+                        .font(.system(size: 13, weight: .medium))
+                        .frame(width: Self.eaveItem.width, height: Self.menuBarHeight)
+                        .padding(.trailing, 10)
+                }
+                Text("Tue Oct 13  10:30 AM").font(.system(size: 13)).padding(.leading, 6)
+            }
+            .foregroundStyle(ink.opacity(0.9))
+            .offset(x: Self.eaveItem.minX)
+        }
+    }
+
+    private func window(dark: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 8) {
+                ForEach([Color.red, .yellow, .green], id: \.self) { Circle().fill($0.opacity(0.85)).frame(width: 12) }
+                Spacer()
+            }
+            RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.16)).frame(width: 220, height: 22)
+            ForEach(0..<5, id: \.self) { row in
+                HStack(spacing: 10) {
+                    Circle().strokeBorder(Color.primary.opacity(0.3), lineWidth: 1.5).frame(width: 16)
+                    RoundedRectangle(cornerRadius: 4).fill(Color.primary.opacity(0.1))
+                        .frame(width: CGFloat(260 + (row * 53) % 180), height: 12)
+                }
+            }
+            Spacer()
+        }
+        .padding(18)
+        .background(shape.fill(Color(nsColor: .windowBackgroundColor)))
+        .overlay(shape.strokeBorder(Color.primary.opacity(0.1)))
+        .shadow(color: .black.opacity(0.25), radius: 30, y: 14)
+    }
+
+    private func closedIsland(_ frame: CGRect, ears: Bool) -> some View {
+        let radius = min(NotchGeometry.islandClosedRadius, max(2, frame.height / 2 - 2))
+        return GalleryTourIslandShape(bottomRadius: radius, shoulder: NotchGeometry.islandShoulder)
+            .fill(.black)
+            .overlay {
+                if ears {
+                    HStack {
+                        ZStack {
+                            Circle().stroke(Color.cyan.opacity(0.25), lineWidth: 2.5)
+                            Circle().trim(from: 0, to: 0.62).stroke(Color.cyan, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                                .rotationEffect(.degrees(-90))
+                            Image(systemName: "brain.head.profile").font(.system(size: 9, weight: .bold)).foregroundStyle(.cyan)
+                        }
+                        .frame(width: 20, height: 20)
+                        Spacer()
+                        Text("24:12").font(.system(size: 13, weight: .semibold).monospacedDigit()).foregroundStyle(.cyan)
+                    }
+                    .padding(.horizontal, 16)
+                }
+            }
+            .frame(width: frame.width, height: frame.height)
+            .position(x: frame.midX, y: frame.midY)
+    }
+
+    private func openIsland(_ frame: CGRect, band: CGFloat) -> some View {
+        let symbols = ["timer", "checklist", "calendar", "music.note", "cloud.sun"]
+        return GalleryTourIslandShape(bottomRadius: NotchGeometry.islandOpenRadius(preference: NotchCornerRadii.standard),
+                                      shoulder: NotchGeometry.islandShoulder)
+            .fill(.black)
+            .overlay(alignment: .topLeading) {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack(spacing: 14) {
+                        ForEach(Array(symbols.enumerated()), id: \.offset) { index, symbol in
+                            Image(systemName: symbol).font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(index == 0 ? Color.white : Color.white.opacity(0.45))
+                        }
+                    }
+                    .frame(height: band)
+                    HStack(spacing: 18) {
+                        ZStack {
+                            Circle().stroke(Color.cyan.opacity(0.25), lineWidth: 6)
+                            Circle().trim(from: 0, to: 0.62).stroke(Color.cyan, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                                .rotationEffect(.degrees(-90))
+                        }
+                        .frame(width: 92, height: 92)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Focus").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
+                            Text("24:12").font(.system(size: 34, weight: .semibold, design: .rounded).monospacedDigit())
+                                .foregroundStyle(.white)
+                            Text("Problem set 4").font(.system(size: 13)).foregroundStyle(.white.opacity(0.6))
+                        }
+                    }
+                }
+                .padding(.horizontal, 30)
+            }
+            .frame(width: frame.width, height: frame.height)
+            .position(x: frame.midX, y: frame.midY)
+    }
+
+    private var housing: some View {
+        let housing = GalleryFixtures.housing
+        return UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10)
+            .fill(.black)
+            .overlay(alignment: .center) { Circle().fill(Color(white: 0.14)).frame(width: 7, height: 7) }
+            .frame(width: housing.width, height: housing.height)
+            .position(x: Self.size.width / 2, y: housing.height / 2)
+    }
+}
+
+private struct GalleryTourIslandShape: Shape {
+    let bottomRadius: CGFloat
+    let shoulder: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        Path(NotchIslandShape.path(size: rect.size, bottomRadius: bottomRadius, shoulder: shoulder))
+            .offsetBy(dx: rect.minX, dy: rect.minY)
+    }
 }

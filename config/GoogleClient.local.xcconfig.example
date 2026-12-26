@@ -1,0 +1,11 @@
+// Copy to config/GoogleClient.local.xcconfig (ignored by git) to bundle a Google Desktop OAuth client into your
+// builds, so Settings → Accounts offers one-click "Continue with Google" (ADR 0028, docs/google-oauth-maintainer.md).
+// config/Eave.xcconfig includes it. Leave it out to use the import flow instead.
+//
+// Use the client ID and secret of a Desktop app client from Google Cloud → Google Auth Platform → Clients.
+// A Desktop client's secret isn't confidential: it ships inside the app and Google's installed-app flow treats it
+// as public. Still, never commit the real values; scripts/check-public.sh fails if they appear in tracked files.
+// Avoid "//" in values: xcconfig treats it as a comment.
+
+EAVE_GOOGLE_CLIENT_ID = YOUR_CLIENT_ID.apps.googleusercontent.com
+EAVE_GOOGLE_CLIENT_SECRET = YOUR_CLIENT_SECRET

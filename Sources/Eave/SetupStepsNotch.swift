@@ -1,65 +1,8 @@
 import EaveDomain
 import SwiftUI
 
-// First-run setup (ADR 0027): Welcome, Appearance, the Notch, Modules and Live Activities. Each control binds the
-// same storage as its Settings counterpart.
-
-struct SetupWelcomeStep: View {
-    let setup: SetupCoordinator
-    let close: () -> Void
-    @State private var appeared = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.galleryOpaqueGlass) private var gallery
-
-    var body: some View {
-        VStack(spacing: 0) {
-            SetupWelcomeArt()
-                .frame(height: 300)
-                .clipShape(.rect(cornerRadius: JRadius.section))
-                .accessibilityHidden(true)
-            VStack(spacing: JSpace.s) {
-                Text("Welcome to Eave")
-                    .font(JFont.display)
-                    .accessibilityAddTraits(.isHeader)
-                Text("Your notch becomes a home for focus, tasks, calendar and music. Let’s set it up the way you like. Every choice takes effect right away, and you can change it later in Settings.")
-                    .font(JFont.body)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: 440)
-            }
-            .padding(.top, 28)
-            .opacity(appeared ? 1 : 0)
-            .offset(y: appeared ? 0 : 12)
-            VStack(spacing: JSpace.s) {
-                Button {
-                    setup.advance()
-                } label: {
-                    Text(setup.progress.completed.isEmpty ? "Get Started" : "Continue Setup").frame(minWidth: 160)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.extraLarge)
-                .keyboardShortcut(.defaultAction)
-                Button("Skip Setup") {
-                    setup.skipSetup()
-                    close()
-                }
-                .buttonStyle(.borderless)
-                .foregroundStyle(.secondary)
-                .accessibilityHint("Closes setup. You can run it again from Settings or the menu bar.")
-            }
-            .opacity(appeared ? 1 : 0)
-            .padding(.top, 28)
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, SetupLayout.inset)
-        .padding(.top, SetupLayout.top)
-        .onAppear {
-            guard !appeared else { return }
-            withAnimation(reduceMotion || gallery ? nil : .spring(response: 0.6, dampingFraction: 0.85).delay(0.25)) { appeared = true }
-        }
-    }
-}
+// First-run setup (ADR 0027), Customize More: Appearance, Notch Behavior, Modules and Live Activities. Each control
+// binds the same storage as its Settings counterpart.
 
 // MARK: Appearance
 
@@ -116,11 +59,11 @@ struct SetupNotchStep: View {
 
     var body: some View {
         @Bindable var interaction = notch.interaction
-        SetupPage(step: .notch, title: "Turn on the notch",
-                  subtitle: "The notch grows into a small island with your timer, tasks and more. Try the preview: hover over it, or click to pin it open.") {
+        SetupPage(step: .notchOptions, title: "How the notch behaves",
+                  subtitle: "Choose how the island opens, how it moves and where it shows. Try the preview: hover over it, or click to pin it open.") {
             SetupNotchPreview(notch: notch)
         } content: {
-            SetupHeroToggle(symbol: "rectangle.topthird.inset.filled", tint: SetupStep.notch.tint, title: "Enable the notch",
+            SetupHeroToggle(symbol: "rectangle.topthird.inset.filled", tint: SetupStep.notchOptions.tint, title: "Enable the notch",
                             detail: notch.enabled ? "On. Look at the top of your screen." : "Off. Eave still works from the menu bar and the Today window.",
                             isOn: $notch.enabled)
             SetupGroup(title: "Opening") {
@@ -166,7 +109,7 @@ private struct SetupNotchPreview: View {
 
     var body: some View {
         let open = notch.enabled && (pinned || (hovering && notch.hover))
-        SetupScreen(tint: SetupStep.notch.tint) {
+        SetupScreen(tint: SetupStep.notchOptions.tint) {
             SetupIsland(expanded: open, open: CGSize(width: 340, height: 108), animation: animation) { expanded in
                 if expanded {
                     SetupOpenIsland().transition(.opacity)

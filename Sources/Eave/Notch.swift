@@ -1662,6 +1662,16 @@ final class NotchController: NSObject {
         close()
         openWorkspace?(page, task)
     }
+
+    // MARK: Guided tour (ADR 0030)
+
+    /// Where the notch is placed right now and on which display, for the guided tour's coach marks. Nil while it is
+    /// off, hidden, in a full-screen Space it doesn't join, or not placed on any display. The geometry's frames are
+    /// the layout's targets, so they don't move with the island's spring.
+    var tourPlacement: (geometry: NotchGeometry, screen: NSScreen)? {
+        guard running, let geometry, let screen else { return nil }
+        return (geometry, screen)
+    }
 }
 
 @Observable @MainActor

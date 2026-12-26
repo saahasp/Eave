@@ -75,6 +75,9 @@ GENERIC = [
     ("personal email domain", re.compile(r"@(?:gmail|googlemail|icloud|me|mac|outlook|hotmail|yahoo|proton(?:mail)?)\.(?:com|me)\b", re.I)),
     ("Google OAuth client secret", re.compile(r"GOCSPX-[A-Za-z0-9_-]{10,}")),
     ("Google OAuth client ID", re.compile(r"\b\d{6,}-[a-z0-9]{20,}\.apps\.googleusercontent\.com")),
+    # A bundled client set in a tracked xcconfig, env file or workflow (ADR 0028). Empty values, YOUR_ placeholders,
+    # quoted or $-expanded references and shell defaults such as ${EAVE_GOOGLE_CLIENT_ID:-} are fine.
+    ("Google OAuth client setting", re.compile(r"EAVE_GOOGLE_CLIENT_(?:ID|SECRET)\s*[=:]\s*(?![\"'"'"'$}\-]|YOUR_|\s*$|//)\S")),
     ("Google access token", re.compile(r"\bya29\.[A-Za-z0-9_-]{20,}")),
     ("Google refresh token", re.compile(r"\b1//0[A-Za-z0-9_-]{20,}")),
     ("Google API key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}")),

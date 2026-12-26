@@ -266,8 +266,6 @@ struct SetupAccountsStep: View {
     @State private var importing = false
     @State private var feed = ""
 
-    static let googleGuide = URL(string: "https://github.com/saahasp/Eave#set-up-google-tasks-and-calendar")!
-
     private var google: GoogleConnections { services.google }
     private var canvas: CanvasConnection { services.canvas }
     private var reminders: AppleReminders { services.reminders }
@@ -278,20 +276,37 @@ struct SetupAccountsStep: View {
             SetupAccountsArt(connected: [google.status(.tasks).connected, google.status(.calendar).connected,
                                          canvas.connected, reminders.permission == .available])
         } content: {
-            SetupGroup(title: "Google Tasks and Calendar",
-                       footer: "Eave doesn’t ship a Google sign-in. You create a free Desktop OAuth client in your own Google Cloud project and import its JSON file here. Tokens stay in your Keychain.") {
-                SetupRow(symbol: "key.fill", tint: .gray, title: google.hasClient ? "OAuth client imported" : "Import your OAuth client",
-                         detail: google.importMessage ?? (google.hasClient ? nil : "About 5 minutes in Google Cloud.")) {
-                    HStack(spacing: JSpace.s) {
-                        Link("Guide", destination: Self.googleGuide)
-                            .help("Opens the setup guide in your browser")
-                            .accessibilityLabel("Google setup guide")
-                        Button(google.hasClient ? "Replace…" : "Choose File…") { importing = true }
-                            .disabled(!google.ready || google.importing || google.authorizing != nil || services.writes.authorizing)
+            SetupGroup(title: "Google Tasks and Calendar", footer: googleFooter) {
+                if google.canConnectWithOneClick {
+                    SetupRow(symbol: "person.crop.circle.badge.checkmark", tint: JColor.googleTasks,
+                             title: google.allConnected ? "Google is connected" : "Connect Tasks and Calendar",
+                             detail: oneClickDetail) {
+                        if google.signIn.isInProgress {
+                            Button("Cancel", action: google.cancelAuthorization)
+                        } else if !google.allConnected {
+                            Button("Continue with Google") {
+                                google.dismissSignInResult()
+                                google.connectAll()
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(!google.canStartConnectAll || services.writes.authorizing)
+                        }
                     }
                 }
                 googleRow(.tasks)
                 googleRow(.calendar)
+                SetupRow(symbol: "key.fill", tint: .gray, title: clientTitle,
+                         detail: google.importMessage ?? (google.hasClient ? nil : "A five-minute guide shows how to make one.")) {
+                    HStack(spacing: JSpace.s) {
+                        Link("Guide", destination: GoogleConnections.setupGuide)
+                            .help("Opens the setup guide in your browser")
+                            .accessibilityLabel("Google setup guide")
+                        Button(google.hasImportedClient ? "Replace…" : google.hasBundledClient ? "Use Your Own…" : "Choose Key File…") {
+                            importing = true
+                        }
+                        .disabled(!google.ready || google.importing || google.isAuthorizing || services.writes.authorizing)
+                    }
+                }
             }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { google.importClient($0) }
             SetupGroup(title: "Canvas", footer: "A private link, kept in your Keychain. Eave only reads it and never changes Canvas.") {
@@ -303,7 +318,7 @@ struct SetupAccountsStep: View {
                     SetupRow(symbol: "graduationcap.fill", tint: JColor.canvas, title: "Calendar feed",
                              detail: canvas.connectMessage ?? "Canvas → Calendar → Calendar Feed") {
                         HStack(spacing: JSpace.s) {
-                            SecureField("Calendar Feed URL", text: $feed, prompt: Text("Paste feed URL"))
+                            SecureField("Calendar Feed URL", text: $feed, prompt: Text("Paste the Calendar Feed link"))
                                 .textContentType(.URL)
                                 .frame(width: 170)
                                 .onSubmit(connectCanvas)
@@ -336,16 +351,39 @@ struct SetupAccountsStep: View {
         }
     }
 
+    private var googleFooter: String {
+        google.hasBundledClient
+            ? "One sign-in in your browser connects both, read-only. Your sign-in stays in this Mac’s Keychain. If you made your own Google sign-in key, choose Use Your Own."
+            : "This copy of Eave was built without Google sign-in. The guide shows how to make your own free sign-in key with your Google account; then choose the file it gives you. Your sign-in stays in this Mac’s Keychain."
+    }
+
+    private var clientTitle: String {
+        if google.hasImportedClient { return "Your own sign-in key" }
+        if google.hasBundledClient { return "Eave’s Google sign-in" }
+        return "Add your sign-in key"
+    }
+
+    private var oneClickDetail: String? {
+        switch google.signIn {
+        case .waitingForBrowser: return "Finish signing in in your browser."
+        case .finishing: return "Syncing Tasks and Calendar…"
+        case .failed(let failure): return failure.message
+        case .connected(_, let missing) where !missing.isEmpty && !google.allConnected:
+            return "\(missing.map(\.title).joined(separator: " and ")) wasn’t allowed. Continue with Google again to add it."
+        case .connected, .idle: return google.allConnected ? nil : "One approval connects both."
+        }
+    }
+
     private func googleRow(_ source: GoogleSource) -> some View {
         let status = google.status(source)
-        let blocked = !google.hasClient || status.busy || google.authorizing != nil || google.importing || services.writes.authorizing
+        let blocked = !google.hasClient || status.busy || google.isAuthorizing || google.importing || services.writes.authorizing
         return SetupRow(symbol: source == .tasks ? "checklist" : "calendar", tint: source == .tasks ? JColor.googleTasks : .red,
                         title: source.title, detail: status.email ?? status.message) {
             HStack(spacing: JSpace.s) {
                 SetupStatusLabel(status: googleStatus(source, status))
-                if google.authorizing == source {
-                    Button("Cancel", action: google.cancelAuthorization)
-                } else if !status.connected || status.requiresConsent {
+                if google.isAuthorizing(source) {
+                    if google.authorizing == source { Button("Cancel", action: google.cancelAuthorization) }
+                } else if (!status.connected && !google.canConnectWithOneClick) || status.requiresConsent {
                     Button(status.requiresConsent ? "Reconnect…" : "Connect…") { google.connect(source) }
                         .disabled(blocked)
                         .accessibilityLabel("Connect \(source.title)")
@@ -355,11 +393,13 @@ struct SetupAccountsStep: View {
     }
 
     private func googleStatus(_ source: GoogleSource, _ status: GoogleConnections.Status) -> SetupStatus {
-        if google.authorizing == source { return .working("Finish in your browser") }
+        if google.isAuthorizing(source) {
+            return .working(google.signIn == .finishing ? "Syncing" : "Finish in your browser")
+        }
         if status.busy { return .working("Syncing") }
         if status.requiresConsent { return .attention("Needs reconnecting") }
         if status.connected { return .on("Connected") }
-        return .off(google.hasClient ? "Not connected" : "Import a client first")
+        return .off(google.hasClient ? "Not connected" : "Add a sign-in key first")
     }
 
     private var reminderStatus: SetupStatus {

@@ -15,6 +15,8 @@ struct ProductivityApp: App {
     private let notchSettings = NotchPreferences()
     private let commandBar = CommandPanelController()
     private let setup = SetupCoordinator()
+    /// The guided on-screen tour (ADR 0030): setup's "Show me around", Help → Take the Tour and the menu bar extra.
+    private let tour: GuidedTourController
     @AppStorage("workspace.appearance") private var appearance: WorkspaceAppearance = .system
     @State private var requestedPage: WorkspacePage?
     @State private var requestedTask: FocusTaskLink?
@@ -32,6 +34,7 @@ struct ProductivityApp: App {
                 })
                 .preferredColorScheme(appearance.colorScheme)
                 .environment(setup)
+                .environment(tour)
                 .frame(minWidth: 560, minHeight: 460)
                 .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { event in
                     guard model.hasRestoredLocalState,
@@ -45,6 +48,9 @@ struct ProductivityApp: App {
         .defaultSize(width: 960, height: 670)
         .commands {
             WorkspaceCommands(commandBar: commandBar) { requestedPage = $0 }
+            CommandGroup(after: .help) {
+                Button("Take the Tour") { tour.start() }
+            }
             CalendarViewCommands()
             CommandMenu("Focus") {
                 Button("Start Focus") { model.startFocus() }
@@ -71,6 +77,7 @@ struct ProductivityApp: App {
                           commandBar: commandBar, navigate: { requestedPage = $0 }, openTask: { requestedTask = $0 })
                 .preferredColorScheme(appearance.colorScheme)
                 .environment(setup)
+                .environment(tour)
         } label: {
             // The status item exists from launch, so the window opener is registered even when the Today window
             // was closed at quit and never appears (notch, nudges and Open Today intents rely on it).
@@ -94,8 +101,10 @@ struct ProductivityApp: App {
         Window("Set Up Eave", id: SetupCoordinator.windowID) {
             SetupView(setup: setup, services: SetupServices(model: model, google: google, writes: writes,
                                                             reminders: reminders, canvas: canvas, notch: notchSettings,
-                                                            commandBar: commandBar, nudges: nudges))
+                                                            commandBar: commandBar, nudges: nudges,
+                                                            startTour: { [tour] in tour.start(onFinish: { _ in }) }))
                 .preferredColorScheme(appearance.colorScheme)
+                .environment(tour)
                 .containerBackground(.thickMaterial, for: .window)
                 .toolbar(removing: .title)
                 .windowMinimizeBehavior(.disabled)
@@ -113,10 +122,13 @@ struct ProductivityApp: App {
         reminders = AppleReminders(collections: collections)
         let nudges = NudgeCoordinator(model: model, google: google, writes: writes, canvas: canvas)
         self.nudges = nudges
+        let notch = NotchController(settings: notchSettings, model: model, google: google, writes: writes,
+                                    reminders: reminders, canvas: canvas)
+        tour = GuidedTourController(notch: notch, commandBar: commandBar)
         delegate.nudges = nudges
         delegate.commandBar = commandBar
-        delegate.notch = NotchController(settings: notchSettings, model: model, google: google, writes: writes,
-                                         reminders: reminders, canvas: canvas)
+        delegate.notch = notch
+        delegate.tour = tour
         delegate.reconcile = { [model, nudges] in
             model.systemTimeChanged()
             nudges.schedule()
@@ -272,6 +284,7 @@ final class ProductivityAppDelegate: NSObject, NSApplicationDelegate, UNUserNoti
     var notch: NotchController?
     var nudges: NudgeCoordinator?
     var commandBar: CommandPanelController?
+    var tour: GuidedTourController?
     var reconcile: (() -> Void)?
     var activatedWithinWindow: (() -> Void)?
     var willSleep: (() -> Void)?
@@ -368,6 +381,7 @@ final class ProductivityAppDelegate: NSObject, NSApplicationDelegate, UNUserNoti
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        tour?.end(.cancelled)
         notch?.stop()
         guard let finishPendingWork else { return .terminateNow }
         Task {

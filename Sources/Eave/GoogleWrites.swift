@@ -103,7 +103,9 @@ final class GoogleWrites {
                 schedule()
             }
             do {
-                guard let client = try await credentials.client() else { throw Failure.absentClient }
+                guard let client = try await credentials.activeClient(bundled: GoogleBundledClient.main)?.client else {
+                    throw Failure.absentClient
+                }
                 let scopes = GoogleSource.testWriteScopes
                 let (flow, code) = try await LoopbackOAuth.receive(clientID: client.id, scopes: scopes) { url in
                     let opened = await MainActor.run { NSWorkspace.shared.open(url) }

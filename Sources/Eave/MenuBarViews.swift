@@ -94,6 +94,8 @@ struct FocusMenuView: View {
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
     @Environment(SetupCoordinator.self) private var setup: SetupCoordinator?
+    @Environment(GuidedTourController.self) private var tour: GuidedTourController?
+    @Environment(\.dismiss) private var dismiss
     @State private var visible = false
 
     var body: some View {
@@ -299,6 +301,13 @@ struct FocusMenuView: View {
                           badge: setup?.offersSetup == true ? "New" : nil) {
                 openWindow(id: SetupCoordinator.windowID)
                 NSApplication.shared.activate()
+            }
+            if let tour {
+                // The tour points at the real notch and menu bar, so this window closes first (ADR 0030).
+                MenuFooterRow(title: "Take the Tour", symbol: "map", shortcut: nil) {
+                    dismiss()
+                    tour.start()
+                }
             }
             MenuFooterRow(title: "Settings…", symbol: "gearshape", shortcut: "⌘,") {
                 openSettings()

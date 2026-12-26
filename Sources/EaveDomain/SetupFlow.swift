@@ -1,31 +1,59 @@
 import Foundation
 
-// First-run setup (ADR 0027): the step order, saved progress, the launch policy and the final summary. Pure logic with
-// injected defaults so tests never touch the real domain. The app's walkthrough (SetupWindow.swift) binds every control
-// to the real settings storage; nothing here stores a setting.
+// First-run setup (ADR 0027): the quick start and Customize More step order, saved progress, the launch policy and the
+// final summary. Pure logic with injected defaults so tests never touch the real domain. The app's setup window
+// (SetupWindow.swift) binds every control to the real settings storage; nothing here stores a setting.
 
-/// The walkthrough's steps, in order.
+/// The setup's steps. A short quick start runs Welcome → Your Notch → Google → Add More → Quick Tour → All Set; the
+/// optional Customize More path holds the detailed per-setting steps and returns to All Set.
 public enum SetupStep: String, CaseIterable, Codable, Sendable, Identifiable {
-    case welcome, basics, notch, modules, activities, focus, notifications, accounts, media, shelf, privacy, finish
+    // Quick start
+    case welcome, notch, google, extras, tour, finish
+    // Customize more
+    case basics, notchOptions, modules, activities, focus, notifications, accounts, media, shelf, privacy
+
+    /// Which path a step belongs to.
+    public enum Path: Sendable { case quickStart, customize }
+
+    public static let quickStart: [SetupStep] = [.welcome, .notch, .google, .extras, .tour, .finish]
+    public static let customize: [SetupStep] = [.basics, .notchOptions, .modules, .activities, .focus, .notifications,
+                                                .accounts, .media, .shelf, .privacy]
 
     public var id: Self { self }
+    public var path: Path { Self.quickStart.contains(self) ? .quickStart : .customize }
+    private var steps: [SetupStep] { path == .quickStart ? Self.quickStart : Self.customize }
 
-    /// Zero-based position.
-    public var index: Int { Self.allCases.firstIndex(of: self) ?? 0 }
-    /// One-based position, for "Step 3 of 12".
+    /// Zero-based position within its path.
+    public var index: Int { steps.firstIndex(of: self) ?? 0 }
+    /// One-based position within its path, for "Step 3 of 10".
     public var number: Int { index + 1 }
-    public var next: SetupStep? { index + 1 < Self.allCases.count ? Self.allCases[index + 1] : nil }
-    public var previous: SetupStep? { index > 0 ? Self.allCases[index - 1] : nil }
+    /// The next step. The last Customize step returns to All Set.
+    public var next: SetupStep? {
+        if index + 1 < steps.count { return steps[index + 1] }
+        return path == .customize ? .finish : nil
+    }
+    /// The previous step. The first Customize step goes back to All Set, where the path starts.
+    public var previous: SetupStep? {
+        if index > 0 { return steps[index - 1] }
+        return path == .customize ? .finish : nil
+    }
 
-    /// Steps with settings in them: everything between Welcome and All Set.
-    public var hasSettings: Bool { self != .welcome && self != .finish }
+    /// Steps with settings in them: everything but Welcome, the tour and All Set.
+    public var hasSettings: Bool { self != .welcome && self != .tour && self != .finish }
     public static var settingsSteps: [SetupStep] { allCases.filter(\.hasSettings) }
+    /// The quick start's settings steps, the ones Skip on Welcome marks skipped.
+    public static var quickSettingsSteps: [SetupStep] { quickStart.filter(\.hasSettings) }
 
     public var title: String {
         switch self {
         case .welcome: "Welcome"
+        case .notch: "Your Notch"
+        case .google: "Google"
+        case .extras: "Add More"
+        case .tour: "Quick Tour"
+        case .finish: "All Set"
         case .basics: "Appearance"
-        case .notch: "The Notch"
+        case .notchOptions: "Notch Behavior"
         case .modules: "Modules"
         case .activities: "Live Activities"
         case .focus: "Focus"
@@ -34,16 +62,20 @@ public enum SetupStep: String, CaseIterable, Codable, Sendable, Identifiable {
         case .media: "Music & Weather"
         case .shelf: "Shelf & Clipboard"
         case .privacy: "Privacy & Agents"
-        case .finish: "All Set"
         }
     }
 
-    /// An SF Symbol for the step list.
+    /// An SF Symbol for the step.
     public var symbol: String {
         switch self {
         case .welcome: "hand.wave"
-        case .basics: "paintbrush"
         case .notch: "rectangle.topthird.inset.filled"
+        case .google: "person.crop.circle.badge.checkmark"
+        case .extras: "plus.square.on.square"
+        case .tour: "hand.point.up.left"
+        case .finish: "checkmark.seal"
+        case .basics: "paintbrush"
+        case .notchOptions: "slider.horizontal.3"
         case .modules: "square.grid.2x2"
         case .activities: "dot.radiowaves.left.and.right"
         case .focus: "timer"
@@ -52,7 +84,92 @@ public enum SetupStep: String, CaseIterable, Codable, Sendable, Identifiable {
         case .media: "music.note"
         case .shelf: "tray"
         case .privacy: "hand.raised"
-        case .finish: "checkmark.seal"
+        }
+    }
+
+    /// Where a step saved by the 12-step walkthrough (`setup.progress.v1`) resumes in this version.
+    static func migratingV1(_ raw: String) -> SetupStep {
+        switch raw {
+        case "notch", "modules", "activities", "basics": .notch
+        case "accounts": .google
+        case "focus", "notifications", "media", "shelf", "privacy": .extras
+        case "finish": .finish
+        default: .welcome
+        }
+    }
+}
+
+/// The optional cards on Add More. Nothing here is required, and each card asks for its permission only when its own
+/// button is pressed.
+public enum SetupExtra: String, CaseIterable, Sendable, Identifiable {
+    case canvas, reminders, notifications, weather, music
+
+    public var id: Self { self }
+
+    public var title: String {
+        switch self {
+        case .canvas: "Canvas"
+        case .reminders: "Apple Reminders"
+        case .notifications: "Notifications"
+        case .weather: "Weather"
+        case .music: "Music"
+        }
+    }
+
+    public var detail: String {
+        switch self {
+        case .canvas: "Assignments and due dates from your school"
+        case .reminders: "Your Reminders lists beside your tasks"
+        case .notifications: "Meeting alerts, focus endings and nudges"
+        case .weather: "The forecast beside today’s schedule"
+        case .music: "Control what’s playing from the notch"
+        }
+    }
+
+    public var symbol: String {
+        switch self {
+        case .canvas: "graduationcap.fill"
+        case .reminders: "list.bullet.circle.fill"
+        case .notifications: "bell.badge.fill"
+        case .weather: "sun.max.fill"
+        case .music: "music.note"
+        }
+    }
+}
+
+/// The quick tour's stops, in order: what to try once setup closes.
+public enum SetupTourStop: String, CaseIterable, Sendable, Identifiable {
+    case hover, pin, swipe, commandBar, menuBar
+
+    public var id: Self { self }
+
+    public var title: String {
+        switch self {
+        case .hover: "Hover the notch"
+        case .pin: "Click to pin it open"
+        case .swipe: "Swipe to change track"
+        case .commandBar: "Open the command bar"
+        case .menuBar: "Find Eave in the menu bar"
+        }
+    }
+
+    public var detail: String {
+        switch self {
+        case .hover: "Rest the pointer on the notch and it opens."
+        case .pin: "A click keeps it open while you work. Click again to close."
+        case .swipe: "Swipe sideways on the open notch to skip a song or switch modules."
+        case .commandBar: "Search, add tasks and start timers from any app."
+        case .menuBar: "Today, the timer and Settings are one click away."
+        }
+    }
+
+    public var symbol: String {
+        switch self {
+        case .hover: "cursorarrow.motionlines"
+        case .pin: "pin.fill"
+        case .swipe: "hand.draw"
+        case .commandBar: "command"
+        case .menuBar: "menubar.rectangle"
         }
     }
 }
@@ -107,9 +224,9 @@ public struct SetupProgress: Codable, Equatable, Sendable {
         return previous
     }
 
-    /// Skip Setup from Welcome: every step not yet completed is skipped and the walkthrough won't open by itself again.
+    /// Skip from Welcome: every quick-start step not yet completed is skipped and setup won't open by itself again.
     public mutating func skipRemaining() {
-        for step in SetupStep.settingsSteps where !completed.contains(step) { skipped.insert(step) }
+        for step in SetupStep.quickSettingsSteps where !completed.contains(step) { skipped.insert(step) }
         finished = true
     }
 
@@ -132,9 +249,13 @@ public struct SetupProgress: Codable, Equatable, Sendable {
         return .upcoming
     }
 
-    /// The progress bar: how far through the steps the current one is, from 0 on Welcome to 1 on All Set.
+    /// The progress bar: how far through its path the current step is. The quick start runs from 0 on Welcome to 1 on
+    /// All Set; Customize More runs from just above 0 on its first step to 1 on its last.
     public var fraction: Double {
-        Double(current.index) / Double(max(1, SetupStep.allCases.count - 1))
+        switch current.path {
+        case .quickStart: Double(current.index) / Double(max(1, SetupStep.quickStart.count - 1))
+        case .customize: Double(current.number) / Double(SetupStep.customize.count)
+        }
     }
 
     // Decoding drops step names this version doesn't know, so a newer release's progress never breaks an older one.
@@ -153,6 +274,22 @@ public struct SetupProgress: Codable, Equatable, Sendable {
         finished = try container.decodeIfPresent(Bool.self, forKey: .finished) ?? false
         offerOpened = try container.decodeIfPresent(Bool.self, forKey: .offerOpened) ?? false
     }
+
+    /// Progress saved by the 12-step walkthrough (`setup.progress.v1`). Launch counts, the offer and whether it
+    /// finished carry over, step marks keep the names this version still has, and the current step maps to where the
+    /// quick start covers it.
+    public init(migratingV1 data: Data) throws {
+        self = try JSONDecoder().decode(SetupProgress.self, from: data)
+        let container = try JSONDecoder().decode(LegacyCurrent.self, from: data)
+        current = container.current.map(SetupStep.migratingV1) ?? .welcome
+        visited.insert(current)
+        // v1's "notch" step held every notch option; this version's Notch Behavior step is its counterpart, while the
+        // quick start's Your Notch step is new.
+        if completed.remove(.notch) != nil { completed.insert(.notchOptions) }
+        if skipped.remove(.notch) != nil { skipped.insert(.notchOptions) }
+    }
+
+    private struct LegacyCurrent: Decodable { let current: String? }
 
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
@@ -210,7 +347,9 @@ public enum SetupLaunchPolicy {
 
 /// Saved walkthrough state in `UserDefaults`. Inject a suite in tests.
 public struct SetupStore {
-    public static let progressKey = "setup.progress.v1"
+    public static let progressKey = "setup.progress.v2"
+    /// The 12-step walkthrough's progress, read once to migrate and left in place for older versions.
+    public static let legacyProgressKey = "setup.progress.v1"
     public static let completedVersionKey = "setup.completedVersion"
     public static let installKey = "setup.install"
 
@@ -220,8 +359,15 @@ public struct SetupStore {
         self.defaults = defaults
     }
 
+    /// Saved progress, migrating `setup.progress.v1` into `setup.progress.v2` the first time it's read.
     public var progress: SetupProgress? {
-        defaults.data(forKey: Self.progressKey).flatMap { try? JSONDecoder().decode(SetupProgress.self, from: $0) }
+        if let data = defaults.data(forKey: Self.progressKey) {
+            return try? JSONDecoder().decode(SetupProgress.self, from: data)
+        }
+        guard let legacy = defaults.data(forKey: Self.legacyProgressKey),
+              let migrated = try? SetupProgress(migratingV1: legacy) else { return nil }
+        save(migrated)
+        return migrated
     }
 
     public func save(_ progress: SetupProgress) {
@@ -265,96 +411,73 @@ public struct SetupStore {
 public struct SetupFacts: Equatable, Sendable {
     public enum Permission: Equatable, Sendable { case allowed, denied, notAsked }
 
-    public var appearance = "System"
-    public var commandShortcut = "Off"
     public var notchEnabled = false
-    public var visibleModules: [String] = []
-    public var peeks = true
-    public var liveActivities = 0
-    public var focusMinutes = 25
-    public var pomodoroRounds = 4
-    public var notifications = Permission.notAsked
-    public var nudges = 0
     public var googleTasks = false
     public var googleCalendar = false
     public var canvas = false
     public var reminders = Permission.notAsked
+    public var notifications = Permission.notAsked
     public var weather = false
-    public var musicPlayer = "Automatic"
-    public var clipboard = false
-    public var shelfRetention = "3 days"
-    public var hideFromCapture = true
-    public var touchID = false
-    public var claudeUsage = false
+    public var musicShown = false
+    public var musicPlayer = "automatic player"
 
     public init() {}
 }
 
-/// One line on All Set: what a step turned on, with a Change link back to it.
+/// One line on All Set: what the quick start turned on, with a Change link back to its step.
 public struct SetupSummaryItem: Identifiable, Equatable, Sendable {
+    public enum Line: String, CaseIterable, Sendable { case notch, google, canvas, reminders, notifications, weather, music }
     public enum Tone: Equatable, Sendable { case on, off, attention, skipped }
 
-    public let step: SetupStep
+    public let line: Line
+    public let title: String
     public let value: String
     public let tone: Tone
-    public var id: SetupStep { step }
+    /// The step that changes this line.
+    public let step: SetupStep
+    public var id: Line { line }
 }
 
 public enum SetupSummary {
     public static func items(_ facts: SetupFacts, progress: SetupProgress) -> [SetupSummaryItem] {
-        SetupStep.settingsSteps.map { step in
-            let (value, tone) = line(step, facts)
-            // A skipped step says so. It keeps its tone when something there is on, so the check mark stays honest.
-            guard progress.skipped.contains(step) else { return SetupSummaryItem(step: step, value: value, tone: tone) }
-            return SetupSummaryItem(step: step, value: "Skipped · " + value, tone: tone == .on ? .on : .skipped)
+        SetupSummaryItem.Line.allCases.map { line in
+            let (title, step, value, tone) = describe(line, facts)
+            // A skipped step that stayed off says so. Anything that's on keeps its check, so the summary stays honest.
+            guard progress.skipped.contains(step), tone != .on else {
+                return SetupSummaryItem(line: line, title: title, value: value, tone: tone, step: step)
+            }
+            return SetupSummaryItem(line: line, title: title, value: "Skipped", tone: .skipped, step: step)
         }
     }
 
-    private static func line(_ step: SetupStep, _ facts: SetupFacts) -> (String, SetupSummaryItem.Tone) {
-        switch step {
-        case .basics:
-            return ("\(facts.appearance) appearance · Command bar \(facts.commandShortcut)", .on)
-        case .notch:
-            return facts.notchEnabled ? ("On", .on) : ("Off", .off)
-        case .modules:
-            let count = facts.visibleModules.count
-            guard count > 0 else { return ("No modules shown", .attention) }
-            let names = facts.visibleModules.prefix(3).joined(separator: ", ")
-            return (count > 3 ? "\(names) and \(count - 3) more" : names, facts.notchEnabled ? .on : .off)
-        case .activities:
-            let activities = facts.liveActivities == 1 ? "1 live activity" : "\(facts.liveActivities) live activities"
-            return ("\(activities) · Peeks \(facts.peeks ? "on" : "off")", facts.notchEnabled ? .on : .off)
-        case .focus:
-            return ("\(facts.focusMinutes) min focus · \(facts.pomodoroRounds) Pomodoro rounds", .on)
-        case .notifications:
-            switch facts.notifications {
-            case .allowed: return (facts.nudges == 1 ? "Allowed · 1 nudge" : "Allowed · \(facts.nudges) nudges", .on)
-            case .denied: return ("Off in System Settings", .attention)
-            case .notAsked: return ("Not allowed yet", .off)
+    private static func describe(_ line: SetupSummaryItem.Line, _ facts: SetupFacts)
+        -> (String, SetupStep, String, SetupSummaryItem.Tone) {
+        func permission(_ value: SetupFacts.Permission) -> (String, SetupSummaryItem.Tone) {
+            switch value {
+            case .allowed: ("Allowed", .on)
+            case .denied: ("Off in System Settings", .attention)
+            case .notAsked: ("Not added", .off)
             }
-        case .accounts:
-            var connected: [String] = []
-            if facts.googleTasks { connected.append("Google Tasks") }
-            if facts.googleCalendar { connected.append("Google Calendar") }
-            if facts.canvas { connected.append("Canvas") }
-            if facts.reminders == .allowed { connected.append("Reminders") }
-            return connected.isEmpty ? ("Nothing connected", .off) : (connected.joined(separator: ", "), .on)
-        case .media:
-            // On when either half of the step is: the Music module is shown or the forecast is on.
-            let music = facts.notchEnabled && facts.visibleModules.contains("Music")
-            return ("\(facts.musicPlayer) player · Weather \(facts.weather ? "on" : "off")",
-                    music || facts.weather ? .on : .off)
-        case .shelf:
-            let shelf = facts.notchEnabled && facts.visibleModules.contains("Shelf")
-            return ("Shelf \(facts.shelfRetention) · Clipboard history \(facts.clipboard ? "on" : "off")",
-                    shelf || facts.clipboard ? .on : .off)
-        case .privacy:
-            var parts = [facts.hideFromCapture ? "Hidden from screenshots" : "Visible in screenshots"]
-            if facts.touchID { parts.append("Touch ID") }
-            if facts.claudeUsage { parts.append("Claude Code usage") }
-            return (parts.joined(separator: " · "), .on)
-        case .welcome, .finish:
-            return ("", .on)
+        }
+        switch line {
+        case .notch:
+            return ("Notch", .notch, facts.notchEnabled ? "On · opens on hover" : "Off", facts.notchEnabled ? .on : .off)
+        case .google:
+            let connected = [facts.googleTasks ? "Tasks" : nil, facts.googleCalendar ? "Calendar" : nil].compactMap { $0 }
+            return ("Google", .google, connected.isEmpty ? "Not connected" : connected.joined(separator: " and ") + " connected",
+                    connected.isEmpty ? .off : .on)
+        case .canvas:
+            return ("Canvas", .extras, facts.canvas ? "Connected" : "Not added", facts.canvas ? .on : .off)
+        case .reminders:
+            let (value, tone) = permission(facts.reminders)
+            return ("Reminders", .extras, value, tone)
+        case .notifications:
+            let (value, tone) = permission(facts.notifications)
+            return ("Notifications", .extras, value, tone)
+        case .weather:
+            return ("Weather", .extras, facts.weather ? "On" : "Off", facts.weather ? .on : .off)
+        case .music:
+            return ("Music", .extras, facts.musicShown ? "On · \(facts.musicPlayer)" : "Hidden", facts.musicShown ? .on : .off)
         }
     }
 }

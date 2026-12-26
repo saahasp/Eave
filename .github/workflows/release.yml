@@ -1,5 +1,7 @@
 # Builds the free, ad-hoc signed Eave disk image and attaches it to the GitHub Release for the pushed tag
-# (ADR 0026, docs/releasing.md). Uses only the workflow's GITHUB_TOKEN: no certificates, secrets or paid services.
+# (ADR 0026, docs/releasing.md). Uses the workflow's GITHUB_TOKEN and, when the maintainer has added them, the
+# EAVE_GOOGLE_CLIENT_ID and EAVE_GOOGLE_CLIENT_SECRET repository secrets for one-click Google sign-in (ADR 0028).
+# No certificates or paid services. Without those secrets the image builds with the import flow.
 name: Release
 
 on:
@@ -73,6 +75,10 @@ jobs:
         run: ./scripts/test.sh
 
       - name: Build the disk image
+        env:
+          # Optional. Empty when the secrets aren't set, and then the release uses the import flow.
+          EAVE_GOOGLE_CLIENT_ID: ${{ secrets.EAVE_GOOGLE_CLIENT_ID }}
+          EAVE_GOOGLE_CLIENT_SECRET: ${{ secrets.EAVE_GOOGLE_CLIENT_SECRET }}
         run: ./scripts/release.sh
 
       - name: Keep the image as a workflow artifact

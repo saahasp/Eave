@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Privacy policy · Eave</title>
+<meta name="description" content="What Eave, the open-source macOS notch app, reads from Google Tasks, Google Calendar and your Mac, and why it all stays on your Mac.">
+<meta name="theme-color" content="#E3E5E8">
+<meta name="color-scheme" content="light">
+<link rel="canonical" href="https://saahasp.github.io/Eave/privacy.html">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css">
+<style>
+  /* Page-specific layout. The shared look comes from styles.css. */
+  .policy { max-width: 760px; margin: 0 auto; padding: clamp(40px, 7vw, 88px) var(--gutter) clamp(56px, 8vw, 96px); }
+  .policy h1 { font-size: clamp(40px, 6vw, 68px); letter-spacing: -0.038em; }
+  .policy h2 { font-size: clamp(24px, 2.6vw, 30px); letter-spacing: -0.02em; margin: 48px 0 12px; }
+  .policy p, .policy li { color: var(--ink-2); text-wrap: pretty; }
+  .policy p { margin: 12px 0 0; }
+  .policy ul { margin: 12px 0 0; padding-left: 1.2em; }
+  .policy li { margin: 6px 0; }
+  .policy strong { color: var(--ink); font-weight: 640; }
+  .policy table { width: 100%; border-collapse: collapse; margin: 16px 0 0; font-size: 15px; }
+  .policy th, .policy td { text-align: left; vertical-align: top; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); }
+  .policy th { color: var(--ink); font-weight: 640; }
+  .policy td { color: var(--ink-2); }
+  .policy code { word-break: break-all; }
+  .policy .updated { margin-top: 16px; font-size: 15px; }
+  .policy-nav { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 14px var(--gutter); max-width: var(--wrap); margin: 0 auto; }
+</style>
+</head>
+<body>
+<header class="policy-nav">
+  <a class="wordmark" href="./" aria-label="Eave home"><img class="wordmark-icon" src="assets/icon-512.png" width="28" height="28" alt="" onload="this.parentNode.classList.add('has-icon')" onerror="this.remove()"><span class="wordmark-glyph" aria-hidden="true"><i></i></span><span>Eave</span></a>
+  <a href="./">Back to Eave</a>
+</header>
+
+<main class="policy" id="top">
+  <h1>Privacy policy</h1>
+  <p class="lede">Eave runs on your Mac and keeps your data there. There is no Eave server, no account, no analytics and no telemetry.</p>
+  <p class="updated">Last updated December 26, 2026. This policy covers the Eave app for macOS and this website.</p>
+
+  <h2>Who we are</h2>
+  <p>Eave is a free, open-source (MIT) productivity app for macOS, made by an independent developer. Its source code is public on <a href="https://github.com/saahasp/Eave">GitHub</a>, so you can check everything described here.</p>
+
+  <h2>Google Tasks and Google Calendar</h2>
+  <p>If you choose <strong>Continue with Google</strong> (or connect with your own Google OAuth client), Eave asks Google for read-only access:</p>
+  <table>
+    <thead><tr><th scope="col">Permission</th><th scope="col">What Eave reads</th></tr></thead>
+    <tbody>
+      <tr><td><code>tasks.readonly</code></td><td>Your task lists and their tasks: title, notes, due date, status, completion time, subtask order and whether a task was assigned from Docs or Chat.</td></tr>
+      <tr><td><code>calendar.calendarlist.readonly</code></td><td>The calendars in your list: name, color, time zone, your access level and which one is primary.</td></tr>
+      <tr><td><code>calendar.events.readonly</code></td><td>Events in those calendars: title, time, location, recurrence, meeting links, whether it shows as busy, and your own response. Eave doesn’t request event descriptions or other guests’ details.</td></tr>
+    </tbody>
+  </table>
+  <p>You can turn individual task lists and calendars off in Settings → Collections, and Eave then stops fetching their contents.</p>
+  <p><strong>Optional edits.</strong> Changing Google tasks or events is off by default. If you turn it on, Eave asks for a separate Google consent that also includes your Google account’s email address and ID (to make sure edits go to the same account), and it only changes items in the lists and calendars you approve one by one.</p>
+
+  <h2>Where your data goes</h2>
+  <ul>
+    <li><strong>Straight from Google to your Mac.</strong> Eave talks to Google’s servers (<code>accounts.google.com</code>, <code>oauth2.googleapis.com</code>, <code>tasks.googleapis.com</code>, <code>www.googleapis.com</code>) directly. Nothing passes through any server run by Eave, because there isn’t one.</li>
+    <li><strong>Stored on your Mac only.</strong> A copy of your tasks and events is cached in Eave’s sandboxed app folder so it can show them offline. It isn’t backed up by Eave or synced anywhere else.</li>
+    <li><strong>Sign-in tokens stay in your Keychain.</strong> Google’s refresh token is stored in the macOS Keychain on this Mac. Short-lived access tokens are kept in memory only.</li>
+    <li><strong>Never sold, shared or used for advertising.</strong> Eave doesn’t transfer Google user data to anyone, doesn’t use it to train AI models, and doesn’t show ads. On-device features such as the daily brief run on your Mac.</li>
+  </ul>
+  <p>Eave’s use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+
+  <h2>Other features</h2>
+  <ul>
+    <li><strong>Apple Reminders, Calendar and Focus</strong> are read through macOS permissions that you grant, and stay on your Mac.</li>
+    <li><strong>Canvas</strong> uses a calendar feed link you paste. Eave stores the link in your Keychain and fetches it from your school’s Canvas server.</li>
+    <li><strong>Weather</strong> sends an approximate location to <a href="https://open-meteo.com/">Open-Meteo</a> when you turn it on.</li>
+    <li><strong>Focus history, notes, clipboard history and shelf files</strong> are created by you and stored only on your Mac.</li>
+  </ul>
+
+  <h2>Deleting your data</h2>
+  <ul>
+    <li>Disconnect Google in Eave’s Settings → Accounts to delete its local copy and saved sign-in.</li>
+    <li>Remove Eave’s access at any time in your <a href="https://myaccount.google.com/connections">Google Account connections</a>.</li>
+    <li>Uninstalling Eave and deleting <code>~/Library/Containers/io.github.saahasp.eave</code> removes everything else.</li>
+  </ul>
+
+  <h2>This website</h2>
+  <p>This site is static and hosted on GitHub Pages. It sets no cookies and has no analytics. GitHub may keep standard server logs, as described in <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub’s privacy statement</a>.</p>
+
+  <h2>Changes and contact</h2>
+  <p>Changes to this policy are published on this page and in the app’s public repository. Questions or concerns? <a href="https://github.com/saahasp/Eave/issues">Open an issue on GitHub</a>.</p>
+</main>
+
+<footer class="footer">
+  <p>Eave is an independent open-source project, not affiliated with Apple or Google. Google Tasks and Google Calendar are trademarks of Google LLC. Mac, MacBook and macOS are trademarks of Apple Inc.</p>
+</footer>
+</body>
+</html>

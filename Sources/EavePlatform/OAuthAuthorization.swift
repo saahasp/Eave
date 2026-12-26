@@ -7,6 +7,9 @@ public struct OAuthAuthorization: Sendable {
     public enum Failure: Error, Equatable {
         case invalidRedirect, invalidState, invalidResponse, denied, unavailable, timeout
         case rejected(Int), unexpectedScope
+        /// Google redirected back with an OAuth error other than `access_denied`, such as `admin_policy_enforced`,
+        /// `org_internal` or `unauthorized_client`. The associated value is Google's error code, never user data.
+        case blocked(String)
     }
 
     public let clientID: String
@@ -58,7 +61,10 @@ public struct OAuthAuthorization: Sendable {
         }
         if let errors = fields["error"] {
             guard errors.count == 1, fields["code"] == nil else { throw Failure.invalidResponse }
-            throw Failure.denied
+            let value = errors[0].value ?? ""
+            if value == "access_denied" || value.isEmpty { throw Failure.denied }
+            let safe = value.unicodeScalars.allSatisfy { CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz_").contains($0) }
+            throw Failure.blocked(safe && value.count <= 64 ? value : "unknown")
         }
         guard let codes = fields["code"], codes.count == 1, let code = codes[0].value, !code.isEmpty else {
             throw Failure.invalidResponse
@@ -72,6 +78,9 @@ public struct OAuthAuthorization: Sendable {
         public let expiresIn: TimeInterval?
         let scope: String?
         let tokenType: String
+
+        /// The scopes Google says this token carries, with the `email` alias expanded. Empty when Google omits them.
+        public var grantedScopes: Set<String> { OAuthAuthorization.canonicalScopes(scope ?? "") }
     }
 
     public typealias Transport = @Sendable (URLRequest) async throws -> (Data, Int)
@@ -86,6 +95,24 @@ public struct OAuthAuthorization: Sendable {
             throw Failure.unexpectedScope
         }
         return tokens
+    }
+
+    /// Exchanges a code from a combined consent, where Google's granular consent lets the person untick some of the
+    /// requested scopes. Accepts any non-empty subset of the requested scopes and returns what was granted, but
+    /// never a scope that wasn't requested. A refresh token is required.
+    public func exchangeGranted(
+        _ code: String, desktopSecret: String?, using send: Transport
+    ) async throws -> (tokens: Tokens, granted: Set<String>) {
+        let tokens = try await tokenRequest([
+            "code": code, "grant_type": "authorization_code", "code_verifier": verifier,
+            "redirect_uri": redirect.absoluteString,
+        ], desktopSecret: desktopSecret, using: send)
+        let granted = tokens.grantedScopes
+        guard let refresh = tokens.refreshToken, !refresh.isEmpty, !granted.isEmpty,
+              granted.isSubset(of: Set(scopes)) else {
+            throw Failure.unexpectedScope
+        }
+        return (tokens, granted)
     }
 
     public func refresh(_ token: String, desktopSecret: String?, using send: Transport) async throws -> Tokens {
@@ -124,7 +151,7 @@ public struct OAuthAuthorization: Sendable {
         return tokens
     }
 
-    private static func canonicalScopes(_ value: String) -> Set<String> {
+    static func canonicalScopes(_ value: String) -> Set<String> {
         Set(value.split(separator: " ").map { scope in
             scope == "email" ? "https://www.googleapis.com/auth/userinfo.email" : String(scope)
         })

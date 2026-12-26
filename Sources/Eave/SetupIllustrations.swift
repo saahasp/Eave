@@ -1,69 +1,10 @@
 import EaveDomain
 import SwiftUI
 
-// First-run setup (ADR 0027): each step's animated illustration. They're decorative (hidden from VoiceOver), draw
+// First-run setup (ADR 0027): each Customize More step's animated illustration. They're decorative (hidden from VoiceOver), draw
 // only synthetic content, loop through `SetupLoop` and hold a still frame under Reduce Motion.
 
 // MARK: Step illustrations
-
-/// Welcome: the notch springs open into the island, then settles back, over what Eave brings together.
-struct SetupWelcomeArt: View {
-    private let features: [(String, String, Color)] = [
-        ("timer", "Focus", JColor.focus), ("checklist", "Tasks", JColor.googleTasks),
-        ("calendar", "Calendar", Color(nsColor: .systemRed)), ("music.note", "Music", Color(nsColor: .systemPink)),
-        ("tray.fill", "Shelf", Color(nsColor: .systemTeal)), ("sparkles", "Agents", Color(nsColor: .systemPurple)),
-    ]
-    @State private var shown = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.galleryOpaqueGlass) private var gallery
-
-    var body: some View {
-        SetupScreen {
-            island
-        }
-        .overlay(alignment: .bottom) {
-            HStack(spacing: 8) {
-                ForEach(Array(features.enumerated()), id: \.offset) { index, feature in
-                    Label {
-                        Text(feature.1).foregroundStyle(.white)
-                    } icon: {
-                        Image(systemName: feature.0).foregroundStyle(feature.2)
-                    }
-                    .font(.system(size: 11, weight: .medium))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background {
-                        Capsule().fill(.black.opacity(0.4))
-                            .overlay { Capsule().inset(by: 0.5).stroke(.white.opacity(0.12), lineWidth: 1) }
-                    }
-                    .opacity(shown ? 1 : 0)
-                    .offset(y: shown ? 0 : 10)
-                    .animation(reduceMotion || gallery ? nil : .spring(response: 0.5, dampingFraction: 0.8)
-                        .delay(0.5 + Double(index) * 0.08), value: shown)
-                }
-            }
-            .padding(.bottom, 22)
-        }
-        .onAppear { shown = true }
-    }
-
-    private var island: some View {
-        SetupLoop(phases: [false, true, true], still: true, animation: { $0 ? SetupMotion.island.delay(0.9) : SetupMotion.island.delay(1.6) }) { open in
-            SetupIsland(expanded: open, open: CGSize(width: 360, height: 124), animation: nil) { expanded in
-                if expanded {
-                    SetupOpenIsland().transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .top)))
-                } else {
-                    SetupIslandEars {
-                        Image(systemName: "timer").foregroundStyle(JColor.focus)
-                    } trailing: {
-                        Text("18:24").monospacedDigit()
-                    }
-                    .transition(.opacity)
-                }
-            }
-        }
-    }
-}
 
 /// Appearance: light and dark window previews, the chosen one lifted, and the command bar typing a capture.
 struct SetupBasicsArt: View {
@@ -438,37 +379,6 @@ struct SetupPrivacyArt: View {
                 }
                 .padding(.horizontal, 26)
                 .padding(.top, 40)
-            }
-        }
-    }
-}
-
-/// All set: the island blooms open with a glow and a seal.
-struct SetupFinishArt: View {
-    var body: some View {
-        SetupScreen(tint: SetupStep.finish.tint) {
-            SetupLoop(phases: [false, true], still: true, animation: { $0 ? .spring(response: 0.5, dampingFraction: 0.7).delay(0.3) : nil }) { open in
-                SetupIsland(expanded: open, open: CGSize(width: 300, height: 112), animation: nil) { expanded in
-                    if expanded {
-                        VStack(spacing: 4) {
-                            Image(systemName: "checkmark.seal.fill")
-                                .font(.system(size: 34))
-                                .foregroundStyle(JColor.complete)
-                                .symbolEffect(.bounce, value: open)
-                            Text("You’re all set").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
-                        }
-                        .padding(.top, 34)
-                        .transition(.opacity.combined(with: .scale(scale: 0.6, anchor: .top)))
-                    }
-                }
-                .background {
-                    // A soft glow under the island. A gradient rather than a blur, so it also draws in a capture.
-                    Ellipse()
-                        .fill(RadialGradient(colors: [JColor.complete.opacity(0.55), JColor.complete.opacity(0)],
-                                             center: .center, startRadius: 0, endRadius: 170))
-                        .frame(width: 420, height: 300)
-                        .opacity(open ? 1 : 0)
-                }
             }
         }
     }

@@ -25,10 +25,24 @@ final class GoogleConnections: Identifiable {
 
     private(set) var ready = false
     private var importedClientID: String?
-    var hasClient: Bool { importedClientID != nil }
+    /// Whether a client is available for new consents: an imported one, or the one bundled with this build.
+    var hasClient: Bool { importedClientID != nil || bundledClient != nil }
+    /// Whether the person imported their own Desktop client (the advanced override).
+    var hasImportedClient: Bool { importedClientID != nil }
+    /// Whether this build carries the maintainer's Desktop client (ADR 0028).
+    var hasBundledClient: Bool { bundledClient != nil }
+    /// Which client new consents use, or nil when Google needs the import flow first.
+    var clientOrigin: GoogleClientOrigin? {
+        importedClientID != nil ? .imported : (bundledClient != nil ? .bundled : nil)
+    }
+    /// The README section that explains bringing your own OAuth client.
+    static let setupGuide = URL(string: "https://github.com/saahasp/Eave#set-up-google-tasks-and-calendar")!
     private(set) var importing = false
     private(set) var importMessage: String?
+    /// The source a per-source consent is waiting on. A combined consent sets ``signIn`` instead.
     private(set) var authorizing: GoogleSource?
+    /// The one-click sign-in for Tasks and Calendar together (``connectAll()``).
+    private(set) var signIn: GoogleSignInState = .idle
     private var states: [GoogleSource: Status] = [:]
 
     @ObservationIgnored private var operations: [GoogleSource: Task<Void, Never>] = [:]
@@ -38,6 +52,8 @@ final class GoogleConnections: Identifiable {
     @ObservationIgnored private let cache: GoogleCache
     @ObservationIgnored private let credentials: GoogleCredentials
     @ObservationIgnored private let network = GoogleNetwork()
+    @ObservationIgnored private let bundledClient: GoogleCredentials.DesktopClient?
+    @ObservationIgnored private var signInTask: Task<Void, Never>?
     /// Set only by ``init(previewSnapshots:connection:email:collections:)``: no Keychain, cache, network or refresh.
     @ObservationIgnored private var previewing = false
 
@@ -57,8 +73,10 @@ final class GoogleConnections: Identifiable {
         GoogleSource.calendar.productReadScopes + ["openid", "https://www.googleapis.com/auth/userinfo.email"]
     }
 
-    init(collections: CollectionSettings, namespace: UUID? = nil) {
+    init(collections: CollectionSettings, namespace: UUID? = nil,
+         bundledClient: GoogleCredentials.DesktopClient? = GoogleBundledClient.main) {
         self.collections = collections
+        self.bundledClient = bundledClient
         self.id = namespace
         self.cache = GoogleCache(namespace: namespace)
         self.credentials = GoogleCredentials(namespace: namespace)
@@ -78,6 +96,7 @@ final class GoogleConnections: Identifiable {
         id = nil
         cache = GoogleCache(namespace: nil)
         credentials = GoogleCredentials(namespace: nil)
+        bundledClient = nil
         hidden = false
         previewing = true
         ready = true
@@ -88,7 +107,8 @@ final class GoogleConnections: Identifiable {
     }
 
     private func appendCalendarAccount(_ uuid: UUID) {
-        let account = GoogleConnections(collections: CollectionSettings(namespace: uuid), namespace: uuid)
+        let account = GoogleConnections(collections: CollectionSettings(namespace: uuid), namespace: uuid,
+                                        bundledClient: bundledClient)
         account.parent = self
         calendarAccounts.append(account)
     }
@@ -170,15 +190,51 @@ final class GoogleConnections: Identifiable {
             token = response.accessToken
             expires = Date().addingTimeInterval(max(0, (response.expiresIn ?? 0) - 60))
         }
+
+        init(token: String, expires: Date) {
+            self.token = token
+            self.expires = expires
+        }
     }
 
     private enum Failure: Error { case browser, reconnect, accountMismatch }
 
     func status(_ source: GoogleSource) -> Status { states[source] ?? Status() }
 
-    func usesImportedClient(_ grantClientID: String?) -> Bool? {
-        guard let grantClientID, let importedClientID else { return nil }
-        return grantClientID == importedClientID
+    /// A short label for the client a grant was made with, for Advanced settings.
+    func clientDescription(_ grantClientID: String?) -> String? {
+        guard let grantClientID else { return nil }
+        if grantClientID == importedClientID { return "Your OAuth client" }
+        if grantClientID == bundledClient?.id { return "Eave’s Google sign-in" }
+        return "Previous OAuth client"
+    }
+
+    /// Whether any consent, per-source or combined, is waiting on the browser in this account.
+    var isAuthorizing: Bool { authorizing != nil || signIn.isInProgress }
+
+    /// Whether `source` is waiting on a browser consent, alone or as part of ``connectAll()``.
+    func isAuthorizing(_ source: GoogleSource) -> Bool {
+        authorizing == source || (signIn.isInProgress && sources.contains(source))
+    }
+
+    /// Whether this build can connect Tasks and Calendar with one Google sign-in: the main account, restored,
+    /// with an imported or bundled client. It stays true while a sign-in runs; see ``canStartConnectAll``.
+    var canConnectWithOneClick: Bool { ready && !previewing && id == nil && hasClient }
+
+    /// Whether ``connectAll()`` would start now.
+    var canStartConnectAll: Bool {
+        canConnectWithOneClick && !importing && !isAuthorizing && !calendarAccounts.contains(where: \.isAuthorizing)
+            && GoogleCombinedConsent.sources.allSatisfy { operations[$0] == nil }
+    }
+
+    /// Whether every source one sign-in covers is connected and doesn't need reconnecting.
+    var allConnected: Bool {
+        GoogleCombinedConsent.sources.allSatisfy { status($0).connected && !status($0).requiresConsent }
+    }
+
+    /// Clears a finished or failed one-click result back to ``GoogleSignInState/idle``.
+    func dismissSignInResult() {
+        if !signIn.isInProgress { signIn = .idle }
     }
 
     func restore() async {
@@ -202,7 +258,7 @@ final class GoogleConnections: Identifiable {
     }
 
     func importClient(_ result: Result<URL, any Error>) {
-        guard ready, !previewing, authorizing == nil, !importing else { return }
+        guard ready, !previewing, !isAuthorizing, !importing else { return }
         importing = true
         Task {
             defer { importing = false }
@@ -218,17 +274,34 @@ final class GoogleConnections: Identifiable {
         }
     }
 
+    /// Stops using the imported client for new consents, falling back to the bundled one. Only offered when this
+    /// build has a bundled client, so Google never becomes unconfigured. Existing grants are untouched.
+    func removeImportedClient() {
+        guard ready, !previewing, hasImportedClient, hasBundledClient, !isAuthorizing, !importing else { return }
+        importing = true
+        Task {
+            defer { importing = false }
+            do {
+                try await credentials.removeImportedClient()
+                importedClientID = nil
+                importMessage = nil
+            } catch {
+                importMessage = "Couldn’t update Keychain. Unlock your Mac and try again."
+            }
+        }
+    }
+
     func connect(_ source: GoogleSource) {
-        guard ready, !previewing, sources.contains(source), hasClient, !importing, authorizing == nil, operations[source] == nil else { return }
-        guard parent?.calendarConnections.contains(where: { $0 !== self && $0.authorizing != nil }) != true,
-              !calendarAccounts.contains(where: { $0.authorizing != nil }) else { return }
+        guard ready, !previewing, sources.contains(source), hasClient, !importing, !isAuthorizing, operations[source] == nil else { return }
+        guard parent?.calendarConnections.contains(where: { $0 !== self && $0.isAuthorizing }) != true,
+              !calendarAccounts.contains(where: { $0.isAuthorizing }) else { return }
         authorizing = source
         let previous = status(source)
         states[source]?.connectionMessage = nil
         start(source) {
             defer { self.authorizing = nil }
             do {
-                guard let client = try await self.credentials.client() else {
+                guard let client = try await self.credentials.activeClient(bundled: self.bundledClient)?.client else {
                     throw GoogleCredentials.Failure.invalidClient
                 }
                 let (flow, code) = try await LoopbackOAuth.receive(clientID: client.id, scopes: self.id == nil ? source.productReadScopes : self.calendarReadScopes) { url in
@@ -285,6 +358,85 @@ final class GoogleConnections: Identifiable {
 
     func cancelAuthorization() {
         if let authorizing { operations[authorizing]?.cancel() }
+        if signIn.isInProgress { signInTask?.cancel() }
+    }
+
+    /// Connects Google Tasks and Google Calendar with one browser consent (ADR 0028).
+    ///
+    /// Uses the imported client when there is one, else the bundled client. Requests the combined read scopes,
+    /// accepts a partial grant from Google's granular consent, syncs each granted source once, and only then saves
+    /// one Keychain grant per source sharing the refresh token. A failure or cancellation keeps any existing
+    /// connections, caches and the write queue as they were. Progress and the result are in ``signIn``.
+    func connectAll() {
+        guard canStartConnectAll else { return }
+        let covered = GoogleCombinedConsent.sources
+        signIn = .waitingForBrowser
+        for source in covered {
+            states[source, default: Status()].busy = true
+            states[source]?.message = nil
+            states[source]?.connectionMessage = nil
+        }
+        let task = Task { [weak self] in
+            guard let self else { return }
+            defer {
+                for source in covered {
+                    self.states[source]?.busy = false
+                    self.operations[source] = nil
+                }
+                self.signInTask = nil
+                self.scheduleAutomaticRefresh()
+            }
+            do {
+                let sources = try await self.runConnectAll()
+                let missing = covered.filter { !sources.contains($0) }
+                self.signIn = .connected(sources: sources, missing: missing)
+            } catch Failure.browser {
+                self.signIn = .failed(.browserUnavailable)
+            } catch {
+                self.signIn = .failed(GoogleSignInFailure(error))
+            }
+        }
+        signInTask = task
+        for source in covered { operations[source] = task }
+    }
+
+    private func runConnectAll() async throws -> [GoogleSource] {
+        guard let choice = try await credentials.activeClient(bundled: bundledClient) else {
+            throw GoogleCredentials.Failure.invalidClient
+        }
+        let network = self.network
+        let flow = GoogleOneClickSignIn(authorize: { [weak self] clientID, scopes in
+            // Five minutes, because an unverified app shows Google's warning screen first.
+            let result = try await LoopbackOAuth.receive(clientID: clientID, scopes: scopes, timeout: .seconds(300)) { url in
+                let opened = await MainActor.run { NSWorkspace.shared.open(url) }
+                guard opened else { throw Failure.browser }
+            }
+            await MainActor.run { self?.signIn = .finishing }
+            return result
+        }, transport: network.token)
+        let outcome = try await flow.run(client: choice.client)
+        let now = Date()
+        let access = Access(token: outcome.accessToken, expires: outcome.accessExpiry(now: now))
+        let reader = GoogleReadClient(accessToken: access.token, send: network.get)
+        var snapshots: [GoogleSource: GoogleSnapshot] = [:]
+        for source in outcome.sources {
+            snapshots[source] = try await reader.pull(source, previous: nil, now: now, zone: .autoupdatingCurrent,
+                                                      excluded: excluded(source))
+        }
+        try Task.checkCancellation()
+        let grants = outcome.grants(client: choice.client)
+        for source in outcome.sources {
+            guard let grant = grants[source], let snapshot = snapshots[source] else { continue }
+            try await credentials.save(grant, for: source)
+            tokens[source] = access
+            refreshes[source, default: RefreshState()].began(at: now)
+            refreshes[source]?.succeeded()
+            let redacted = snapshot.excludingContents(of: excluded(source))
+            states[source] = Status(connected: true, connection: grant.connection, clientID: grant.client.id,
+                                    busy: true, snapshot: redacted)
+            try await cache.save(redacted, for: source, connection: grant.connection)
+        }
+        return outcome.sources
     }
 
     func disconnect(_ source: GoogleSource) {
@@ -422,7 +574,8 @@ final class GoogleConnections: Identifiable {
         if let current = tokens[source], current.expires > Date() {
             access = current
         } else {
-            let flow = try OAuthAuthorization(clientID: grant.client.id, scopes: id == nil ? source.productReadScopes : calendarReadScopes, port: 0)
+            let scopes = grant.scopes(defaultingTo: id == nil ? source.productReadScopes : calendarReadScopes)
+            let flow = try OAuthAuthorization(clientID: grant.client.id, scopes: scopes, port: 0)
             let result: OAuthAuthorization.Tokens
             do {
                 result = try await flow.refresh(grant.refreshToken, desktopSecret: grant.client.secret, using: network.token)
@@ -439,6 +592,10 @@ final class GoogleConnections: Identifiable {
                 var updated = grant
                 updated.refreshToken = rotated
                 try await credentials.save(updated, for: source)
+                // Grants from one combined consent share the token, so keep the other source in step.
+                if grant.scopes != nil {
+                    try await credentials.rotateRefreshToken(from: grant.refreshToken, to: rotated)
+                }
             }
             access = Access(result)
             tokens[source] = access

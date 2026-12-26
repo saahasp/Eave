@@ -15,4 +15,10 @@ CODE_SIGN_STYLE = Automatic
 CODE_SIGN_IDENTITY = Apple Development
 CODE_SIGN_ENTITLEMENTS = config/EaveDevelopment.entitlements
 ENABLE_APP_SANDBOX = YES
+// Optional bundled Google Desktop OAuth client for one-click sign-in (ADR 0028). Empty by default, so builds
+// use the import flow. Set both in the ignored config/GoogleClient.local.xcconfig (see the .example), or pass
+// them on the command line as scripts/release.sh does from EAVE_GOOGLE_CLIENT_ID and EAVE_GOOGLE_CLIENT_SECRET.
+EAVE_GOOGLE_CLIENT_ID =
+EAVE_GOOGLE_CLIENT_SECRET =
+#include? "GoogleClient.local.xcconfig"
 #include? "Signing.local.xcconfig"

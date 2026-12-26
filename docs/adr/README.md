@@ -28,5 +28,7 @@
 | [0025](0025-claude-usage.md) | Claude Code usage from local logs: opt-in, a user-chosen read-only folder, incremental, estimated cost | Accepted |
 | [0026](0026-public-distribution.md) | Public distribution: a free ad-hoc signed DMG on GitHub Releases, the `io.github.saahasp.eave` bundle ID with a local override, and the login keychain without a team | Accepted |
 | [0027](0027-first-run-setup.md) | First-run setup: a guided walkthrough window bound to the real settings, asking for permissions only on a button press, shown automatically only on a fresh install | Accepted |
+| [0028](0028-one-click-google-sign-in.md) | One-click Google sign-in: a bundled Desktop client injected at build time and never committed, imported clients first, and one combined read-only consent for Tasks and Calendar | Accepted |
+| [0030](0030-guided-tour.md) | Guided tour: coach marks with a spotlight and a morphing arrow over the real notch and menu bar, click-through except the card | Accepted |
 
 Record significant decisions as they are made, in the same change as their implementation. Use the next unused four-digit number and a short descriptive filename. Include status, date, context, decision, alternatives considered, and consequences. Add the record to this index. When a later decision replaces an earlier one, mark the earlier record as superseded and link both records.

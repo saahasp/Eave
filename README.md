@@ -58,6 +58,7 @@ Choose and order modules in **Settings → Notch → Modules**.
 - **Focus insights.** This week's focus by day, course and task, compared with last week, with a streak and an optional daily goal.
 - **Command bar.** Press **Control–Option–Space** to search tasks and events, check your agenda, control the timer, and capture phrases such as "Submit lab report Friday".
 - **Menu bar.** A mini-dashboard with the focus timer, your next event and due work.
+- **Guided tour.** A short on-screen tour points at the real notch, its tabs and live activities, the command bar shortcut and the menu bar item, and moves on as you try each one. Run it from **Help → Take the Tour** or the menu bar.
 - **Shortcuts, Spotlight and Siri.** Start, pause, extend and stop focus, ask for the next deadline or today's focus, and open Today or Calendar.
 
 ### Claude Code usage
@@ -78,16 +79,26 @@ The Agents module can show today's and this week's Claude Code token usage with 
 3. Open Eave. The release is ad-hoc signed, not notarized by Apple, so macOS blocks the first launch. To allow it:
    - Open **System Settings → Privacy & Security**, scroll to the message about Eave, and click **Open Anyway**. Confirm with your password or Touch ID.
    - Advanced: remove the quarantine attribute in Terminal with `xattr -dr com.apple.quarantine /Applications/Eave.app`. Only do this for a copy you downloaded from this repository's releases.
-4. **Set Up Eave** opens on first launch and walks you through the notch, modules, live activities, focus, notifications, accounts, music and weather, the shelf and clipboard, and privacy. Each choice takes effect right away, every step can be skipped, and you can run it again from **Settings → General → Run Setup Again…** or the menu bar.
+4. **Set Up Eave** opens on first launch with a quick start that takes less than a minute: turn on the notch, connect Google Tasks and Calendar with one sign-in, add optional extras (Canvas, Apple Reminders, notifications, weather and music) and take a short tour. Each choice takes effect right away and everything can be skipped. **Customize More…** on the last screen walks through every setting in detail. Run it again from **Settings → General → Run Setup Again…** or the menu bar.
 5. macOS asks for permissions only when you use a feature that needs them, such as notifications, calendars and reminders, the camera, location for weather, or Automation for music players. In setup, each prompt appears only after you press its button.
 
 If you prefer not to run an unnotarized app, [build it from source](#build-from-source).
 
 ## Set up Google Tasks and Calendar
 
-Eave doesn't ship with a Google OAuth client. You create your own free Desktop OAuth client in Google Cloud, and Eave uses it to talk to Google directly from your Mac. No Eave server is involved.
+**If you downloaded the release DMG**, click **Continue with Google** on the Connect Google screen of setup (or later in **Settings → Accounts**). Approve once in your browser and both Google Tasks and Google Calendar connect, read-only. That's all, once the maintainer has configured Eave's Google client for the release (see [docs/google-oauth-maintainer.md](docs/google-oauth-maintainer.md)). Until Google finishes verifying the app, Google shows "Google hasn't verified this app"; choose **Advanced → Go to Eave (unsafe)** to continue. Eave's source is public, so you can check what it does.
 
-**How Eave loads the client.** In **Settings → Accounts → Google**, **Set Up Google…** opens a file picker for the JSON file Google gives you. Eave reads the file once (it must be under 64 KB, contain an `installed` client whose ID ends in `.apps.googleusercontent.com`, and include a client secret) and stores the client ID and secret in your Keychain. It doesn't keep or copy the file, so you can delete it afterwards. Sign-in uses the system browser with PKCE and a temporary loopback port on `127.0.0.1`, and the resulting refresh token is stored in Keychain as well.
+Eave talks to Google directly from your Mac. There's no Eave server: tasks and events are cached on your Mac, the sign-in token is stored in your Keychain, and nothing is sent anywhere else. See the [privacy policy](https://saahasp.github.io/Eave/privacy.html) and [ADR 0028](docs/adr/0028-one-click-google-sign-in.md).
+
+### Building from source, or using your own OAuth client
+
+In plain terms: a build from source doesn't come with Eave's Google sign-in, so you make your own free sign-in key (Google calls it an *OAuth client*) with your Google account. It takes about five minutes with the steps below, and you only do it once. Setup's Connect Google screen then offers **Open the Guide** (this section) and **Choose Key File…** for the file Google gives you; Settings shows the same import flow.
+
+Technically, a build from source doesn't include a Google client unless you add one. You can either bundle your own client into your builds (copy `config/GoogleClient.local.xcconfig.example` to `config/GoogleClient.local.xcconfig`, which git ignores, and fill in your Desktop client's ID and secret), or import its JSON file in Settings. Anyone can also use their own client in the release build, under **Settings → Accounts → Google → Advanced → Use Your Own OAuth Client…**; it takes priority over the built-in one.
+
+**How Eave loads an imported client.** **Choose OAuth Client File…** (or **Use Your Own OAuth Client…**) opens a file picker for the JSON file Google gives you. Eave reads the file once (it must be under 64 KB, contain an `installed` client whose ID ends in `.apps.googleusercontent.com`, and include a client secret) and stores the client ID and secret in your Keychain. It doesn't keep or copy the file, so you can delete it afterwards. Sign-in uses the system browser with PKCE and a temporary loopback port on `127.0.0.1`, and the resulting refresh token is stored in Keychain as well.
+
+To create your own client:
 
 1. **Create a project.** Sign in to the [Google Cloud Console](https://console.cloud.google.com/) and create a project, for example "Eave". Personal accounts can use [Personal mode](https://console.cloud.google.com/auth/overview/personal), which avoids the seven-day token expiry of apps in Testing.
 2. **Enable the APIs.** In that project, enable the [Google Tasks API](https://console.cloud.google.com/apis/library/tasks.googleapis.com) and the [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com).
@@ -103,11 +114,11 @@ Eave doesn't ship with a Google OAuth client. You create your own free Desktop O
      | Optional writes | `openid`, `https://www.googleapis.com/auth/userinfo.email`, `https://www.googleapis.com/auth/tasks`, `https://www.googleapis.com/auth/calendar.events.owned` |
 
 4. **Create the client.** Under **Clients → Create client**, choose **Desktop app** and download its JSON. Desktop clients use a loopback redirect, so you don't register a redirect URL. Keep the file outside any git repository.
-5. **Import it.** In Eave, open **Settings → Accounts**, click **Set Up Google…** and choose the downloaded JSON.
-6. **Connect.** Click **Connect** for Google Tasks and for Google Calendar, and approve access in your browser. Eave starts read-only.
+5. **Import it.** In Eave, open **Settings → Accounts**, click **Choose OAuth Client File…** (or **Advanced → Use Your Own OAuth Client…**) and choose the downloaded JSON. Or put the ID and secret in `config/GoogleClient.local.xcconfig` and rebuild.
+6. **Connect.** Click **Continue with Google** and approve access in your browser once. Eave starts read-only. **Connect** on each row still connects one source at a time.
 7. **Optional: allow edits.** Writes use a separate consent and are allowed only in collections you approve one by one, under **Settings → Collections**. See [docs/phase-3.md](docs/phase-3.md).
 
-To use a different client later, open **Advanced Google setup → Replace Desktop OAuth Configuration…** and reconnect. You can add read-only calendars from other Google accounts with **Add Google Calendar Account…**. To revoke access, disconnect in Eave and remove Eave from your [Google Account connections](https://myaccount.google.com/connections).
+To use a different client later, open **Advanced → Replace Your OAuth Client…** and reconnect. In the release build, **Use Eave's Google Sign-In Again** switches back to the built-in client. You can add read-only calendars from other Google accounts with **Add Google Calendar Account…**. To revoke access, disconnect in Eave and remove Eave from your [Google Account connections](https://myaccount.google.com/connections).
 
 Google tokens live in your Keychain. The downloaded build stores them in the login keychain, so after an update macOS may ask once per saved item whether Eave can use it; choose **Always Allow**. If you deny it, reconnect the account in Settings.
 
@@ -148,7 +159,7 @@ Eave is local-first. There are no accounts, analytics, telemetry or Eave servers
 
 - **Stays on your Mac:** focus history, plans, countdowns, notes, the shelf, clipboard history, cached tasks and events, and everything the notch shows. Data lives in the app's sandbox container. Credentials and tokens live in Keychain.
 - **Leaves your Mac only when you set it up:**
-  - **Google** (`oauth2.googleapis.com`, `accounts.google.com`, `tasks.googleapis.com`, `www.googleapis.com`) to sign in and sync Tasks and Calendar, using your own OAuth client.
+  - **Google** (`oauth2.googleapis.com`, `accounts.google.com`, `tasks.googleapis.com`, `www.googleapis.com`) to sign in and sync Tasks and Calendar, using Eave's built-in client or your own.
   - **Open-Meteo** (`api.open-meteo.com`) for weather, if you turn it on. Eave sends coordinates rounded to about 1 km and no identifiers.
   - **Canvas**, your institution's calendar feed URL, if you configure it.
   - **Spotify's artwork CDN**, to show album art for the track Spotify is playing, if you connect Spotify.
@@ -167,6 +178,7 @@ SwiftUI owns the workspace and presentation state, with focused AppKit bridges f
 | [Architecture decision records](docs/adr/README.md) | Decisions and rationale |
 | [Product and UX](docs/experience.md) | Workspace, launcher, notch, and accessibility |
 | [Eave 2.6](docs/eave-2.6.md) | Notch platform: live activities, shelf, clipboard and notes, Music and System, focus tools, Calendar, meeting notifications, weather and agents |
+| [Eave 2.7](docs/eave-2.7.md) | Easy setup: a five-screen quick start, one-click Google, optional Canvas and extras, and a guided on-screen tour |
 | [Eave 2.5](docs/eave-2.5.md) | Plan my day, workload outlook, the on-device daily brief, background refresh, Liquid Glass and the render gallery |
 | [Eave 2.4](docs/eave-2.4.md) | Focus insights, session extension, App Intents, and the Today, menu bar, notch, Settings and Tasks polish |
 | [Eave 2.3](docs/eave-2.3.md) | Deadline nudges, the notch study-gap suggestion, Canvas direct links and schema v5 |

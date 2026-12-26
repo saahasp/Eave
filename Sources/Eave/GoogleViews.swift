@@ -14,12 +14,15 @@ struct GoogleSettingsSection: View {
 
     var body: some View {
         Section {
-            if !google.hasClient {
+            if google.canConnectWithOneClick {
+                oneClickRow
+            } else if !google.hasClient {
                 LabeledContent {
                     configurationButton.buttonStyle(.borderedProminent)
                 } label: {
-                    Label("Google isn’t set up yet", systemImage: "key")
-                    Text("Choose the Desktop OAuth client file from your Google Cloud project to sync tasks and events.")
+                    Label("Connect Google with your own setup", systemImage: "key")
+                    Text("This copy of Eave doesn’t include Google sign-in, so it uses a free OAuth client from your own Google Cloud project. It takes about five minutes, and your data still goes straight from Google to this Mac.")
+                    Link("Open the setup guide", destination: GoogleConnections.setupGuide)
                 }
             }
             if let message = google.importMessage {
@@ -29,26 +32,32 @@ struct GoogleSettingsSection: View {
                 sourceRow(source)
             }
             if google.hasClient {
-                DisclosureGroup("Advanced Google setup", isExpanded: $advanced) {
+                DisclosureGroup("Advanced", isExpanded: $advanced) {
                     configurationButton
+                    if google.hasImportedClient && google.hasBundledClient {
+                        Button("Use Eave’s Google Sign-In Again") { google.removeImportedClient() }
+                            .disabled(!google.ready || google.importing || google.isAuthorizing || writes.authorizing)
+                    }
                     ForEach(GoogleSource.allCases.filter { google.status($0).connected && !google.status($0).requiresConsent }, id: \.self) { source in
                         LabeledContent {
                             Button("Reconnect \(source.title)…") { google.connect(source) }
-                                .disabled(google.status(source).busy || google.authorizing != nil || google.importing || writes.authorizing)
+                                .disabled(google.status(source).busy || google.isAuthorizing || google.importing || writes.authorizing)
                         } label: {
-                            if let current = google.usesImportedClient(google.status(source).clientID) {
-                                Text("\(source.title) · \(current ? "Imported OAuth client" : "Previous OAuth client")")
+                            if let client = google.clientDescription(google.status(source).clientID) {
+                                Text("\(source.title) · \(client)")
                             }
                         }
                     }
-                    Text("Import the new Desktop client before reconnecting. Each existing connection keeps its current client until the new grant is verified.")
+                    Text(google.hasBundledClient
+                         ? "Use your own Desktop OAuth client from Google Cloud instead of Eave’s. It applies to new sign-ins, and each existing connection keeps its client until you reconnect."
+                         : "Import the new Desktop client before reconnecting. Each existing connection keeps its current client until the new grant is verified.")
                         .font(JFont.caption).foregroundStyle(.secondary)
                 }
             }
         } header: {
             Text("Google")
         } footer: {
-            SettingsFooter("Google Tasks and Google Calendar own your records. Eave syncs them, keeps sign-in tokens in Keychain and changes them only in collections you approve.")
+            SettingsFooter("Google Tasks and Google Calendar own your records. Eave talks to Google directly from this Mac, keeps sign-in tokens in Keychain and changes items only in collections you approve.")
         }
         .alert("Disconnect Google?", isPresented: Binding(
             get: { disconnecting != nil }, set: { if !$0 { disconnecting = nil } }
@@ -67,7 +76,9 @@ struct GoogleSettingsSection: View {
         } header: {
             Text("Additional Calendar accounts")
         } footer: {
-            SettingsFooter("Read-only calendars from other Google accounts, such as school or work, shown alongside your own. Each account uses its own Google setup file.")
+            SettingsFooter(google.hasBundledClient
+                           ? "Read-only calendars from other Google accounts, such as school or work, shown alongside your own."
+                           : "Read-only calendars from other Google accounts, such as school or work, shown alongside your own. Each account uses its own Google setup file.")
         }
         .sheet(isPresented: $showAddAccount) {
             VStack(alignment: .leading, spacing: JSpace.l) {
@@ -86,9 +97,9 @@ struct GoogleSettingsSection: View {
     @ViewBuilder private func sourceRow(_ source: GoogleSource) -> some View {
         let status = google.status(source)
         let account = AccountStatus.synced(connected: status.connected, busy: status.busy,
-                                           authorizing: google.authorizing == source, requiresConsent: status.requiresConsent,
+                                           authorizing: google.isAuthorizing(source), requiresConsent: status.requiresConsent,
                                            error: status.message, lastSynced: status.snapshot?.syncedAt)
-        let blocked = !google.hasClient || status.busy || google.authorizing != nil || google.importing || writes.authorizing
+        let blocked = !google.hasClient || status.busy || google.isAuthorizing || google.importing || writes.authorizing
         AccountStatusRow(name: source.title, subtitle: status.email,
                          symbol: source == .tasks ? "checklist" : "calendar",
                          color: JColor.googleTasks, status: account,
@@ -113,7 +124,8 @@ struct GoogleSettingsSection: View {
     private func primary(for action: AccountStatus.Action?, source: GoogleSource, blocked: Bool, busy: Bool) -> AccountPrimaryAction? {
         switch action {
         case .cancel?: AccountPrimaryAction("Cancel", run: google.cancelAuthorization)
-        case .connect?: AccountPrimaryAction("Connect…", prominent: google.hasClient, disabled: blocked) { google.connect(source) }
+        case .connect?: AccountPrimaryAction("Connect…", prominent: google.hasClient && !google.canConnectWithOneClick,
+                                             disabled: blocked) { google.connect(source) }
         case .reconnect?: AccountPrimaryAction("Reconnect…", prominent: true, disabled: blocked) { google.connect(source) }
         case .refresh?: AccountPrimaryAction("Refresh", disabled: busy) { google.refresh(source) }
         default: nil
@@ -121,8 +133,46 @@ struct GoogleSettingsSection: View {
     }
 
     private var configurationButton: some View {
-        Button(google.hasClient ? "Replace Desktop OAuth Configuration…" : "Set Up Google…") { importing = true }
-            .disabled(!google.ready || google.importing || google.authorizing != nil || writes.authorizing)
+        Button(google.hasImportedClient ? "Replace Your OAuth Client…"
+               : (google.hasBundledClient ? "Use Your Own OAuth Client…" : "Choose OAuth Client File…")) { importing = true }
+            .disabled(!google.ready || google.importing || google.isAuthorizing || writes.authorizing)
+    }
+
+    /// The single prominent sign-in for Tasks and Calendar together (ADR 0028).
+    @ViewBuilder private var oneClickRow: some View {
+        LabeledContent {
+            if google.signIn.isInProgress {
+                Button("Cancel", action: google.cancelAuthorization)
+            } else if !google.allConnected {
+                Button {
+                    google.connectAll()
+                } label: {
+                    Label("Continue with Google", systemImage: "person.crop.circle.badge.checkmark")
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(!google.canStartConnectAll || writes.authorizing)
+                .help("Sign in once in your browser to connect Google Tasks and Google Calendar")
+            }
+        } label: {
+            Label(google.allConnected ? "Google is connected" : "Connect Tasks and Calendar",
+                  systemImage: google.allConnected ? "checkmark.circle" : "person.crop.circle")
+            Text(oneClickDetail)
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private var oneClickDetail: String {
+        switch google.signIn {
+        case .waitingForBrowser: return "Finish signing in in your browser."
+        case .finishing: return "Syncing Tasks and Calendar…"
+        case .failed(let failure): return failure.message
+        case .connected(_, let missing) where !missing.isEmpty:
+            let names = missing.map(\.title).joined(separator: " and ")
+            return "\(names) wasn’t allowed. Choose Continue with Google again to add it."
+        case .connected, .idle:
+            if google.allConnected { return "Tasks and Calendar are synced read-only. Edits stay off until you approve a collection." }
+            return "One sign-in in your browser connects both, read-only. Tokens stay in your Keychain on this Mac."
+        }
     }
 }
 

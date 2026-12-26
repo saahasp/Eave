@@ -60,7 +60,7 @@ Eave doesn't check for updates. Watch the repository's releases on GitHub (**Wat
 ### Build locally (optional, recommended)
 
 ```sh
-./scripts/release.sh            # or ./scripts/release.sh 2.6.0
+./scripts/release.sh            # or ./scripts/release.sh 2.7.0
 ```
 
 The script:
@@ -68,6 +68,7 @@ The script:
 - Builds the `EaveDev` scheme in Release from a clean `.build/release` folder, universal (arm64 and x86_64), with the public identifier `io.github.saahasp.eave`, an ad-hoc signature (`CODE_SIGN_IDENTITY=-`, no team, no profile), the hardened runtime and `config/Eave.entitlements`. Command-line settings override `config/Signing.local.xcconfig`, so your personal identifier and team never reach a public build.
 - Remaps the checkout path in compiled source paths (`-file-prefix-map`) and strips debug symbols (`STRIP_STYLE=non-global`), so the binary doesn't reveal your home folder or user name. The script fails if the path still appears in the binary.
 - Verifies `codesign --verify --deep --strict`, an ad-hoc signature with no team, the hardened runtime, the bundle identifier and version, signed entitlements identical to `config/Eave.entitlements`, and both architectures.
+- Bundles the optional Google Desktop OAuth client for one-click **Continue with Google** ([ADR 0028](adr/0028-one-click-google-sign-in.md)) from `EAVE_GOOGLE_CLIENT_ID` and `EAVE_GOOGLE_CLIENT_SECRET` when they're set, else from the ignored `config/GoogleClient.local.xcconfig` when it exists, else not at all (the release then shows the import flow). It validates the pair, checks the built Info.plist, and logs only `Bundled Google client: yes` or `no`, never the values. Set `EAVE_REQUIRE_GOOGLE_CLIENT=1` to make a missing client an error.
 - Draws the background with `scripts/dmg-background.swift`, lays out the Finder window with AppleScript, and writes `dist/Eave-<version>.dmg` (UDZO) and `dist/Eave-<version>.dmg.sha256`.
 
 The Finder layout needs **System Settings → Privacy & Security → Automation → Finder** for the terminal you run it from. macOS asks the first time. If Finder scripting is unavailable, the script warns and continues with Finder's default layout. Set `EAVE_DMG_SKIP_FINDER=1` to skip it deliberately. `EAVE_RELEASE_ARCHS=arm64` builds for Apple silicon only.
@@ -77,11 +78,11 @@ Check the image before tagging: open it, confirm the window shows the app, the A
 ### Tag and publish
 
 ```sh
-git tag -a v2.6.0 -m "Eave 2.6.0 · Notch Platform"
-git push --atomic origin refs/heads/main:refs/heads/main refs/tags/v2.6.0:refs/tags/v2.6.0
+git tag -a v2.7.0 -m "Eave 2.7.0 · Easy Setup"
+git push --atomic origin refs/heads/main:refs/heads/main refs/tags/v2.7.0:refs/tags/v2.7.0
 ```
 
-Pushing a `v*` tag runs `.github/workflows/release.yml` on a `macos-26` runner. It selects the newest Xcode on the image, checks that the tag matches `config/Info.plist`, runs the tests, runs `scripts/release.sh`, and attaches the DMG and its `.sha256` to the release for the tag. It creates the release with the tag's annotation as notes if one doesn't exist, and replaces the files if it does. It uses only the workflow's `GITHUB_TOKEN`. **Run workflow** on the Actions tab builds the image as a workflow artifact without publishing anything.
+Pushing a `v*` tag runs `.github/workflows/release.yml` on a `macos-26` runner. It selects the newest Xcode on the image, checks that the tag matches `config/Info.plist`, runs the tests, runs `scripts/release.sh`, and attaches the DMG and its `.sha256` to the release for the tag. It creates the release with the tag's annotation as notes if one doesn't exist, and replaces the files if it does. It uses the workflow's `GITHUB_TOKEN`, plus the optional `EAVE_GOOGLE_CLIENT_ID` and `EAVE_GOOGLE_CLIENT_SECRET` repository secrets for the bundled Google client. Without those secrets the image still builds, with the import flow. **Run workflow** on the Actions tab builds the image as a workflow artifact without publishing anything.
 
 Afterwards, edit the release notes on GitHub if needed, and link the first-launch steps above.
 
@@ -91,12 +92,23 @@ GitHub's hosted images can lag new Xcode releases, and the workflow stops with a
 
 ```sh
 ./scripts/release.sh
-gh release create v2.6.0 dist/Eave-2.6.0.dmg dist/Eave-2.6.0.dmg.sha256 --verify-tag --generate-notes --title "Eave 2.6.0"
+gh release create v2.7.0 dist/Eave-2.7.0.dmg dist/Eave-2.7.0.dmg.sha256 --verify-tag --generate-notes --title "Eave 2.7.0"
 ```
 
 If the release already has a `.dmg` when the tag's workflow runs, the workflow skips its own build, so a locally uploaded image is never replaced.
 
-Use `gh release upload v2.6.0 dist/Eave-2.6.0.dmg dist/Eave-2.6.0.dmg.sha256 --clobber` if the release already exists.
+Use `gh release upload v2.7.0 dist/Eave-2.7.0.dmg dist/Eave-2.7.0.dmg.sha256 --clobber` if the release already exists.
+
+## The bundled Google client
+
+Release builds can carry the maintainer's Google Desktop OAuth client so people connect Google with one button. [google-oauth-maintainer.md](google-oauth-maintainer.md) covers creating the Google Cloud project, the consent screen, publishing and verification. Once the client exists:
+
+1. Add the repository secrets `EAVE_GOOGLE_CLIENT_ID` and `EAVE_GOOGLE_CLIENT_SECRET` (**Settings → Secrets and variables → Actions**).
+2. For local releases, copy `config/GoogleClient.local.xcconfig.example` to `config/GoogleClient.local.xcconfig` and fill it in, or export the two variables.
+3. Build with `EAVE_REQUIRE_GOOGLE_CLIENT=1 ./scripts/release.sh` and confirm the log says `Bundled Google client: yes`.
+4. Run `./scripts/check-public.sh --untracked --strict`. It fails on a real-looking client ID, a `GOCSPX-` secret or a literal `EAVE_GOOGLE_CLIENT_*` assignment in any file git would publish.
+
+The client secret of a Desktop app isn't confidential (it ships in every copy and Google's installed-app flow relies on PKCE), but keep it out of git, logs and screenshots anyway. `scripts/build.sh` and Xcode builds pick up the same local file, so a development build can test one-click sign-in too.
 
 ## Development builds and the bundle identifier
 
