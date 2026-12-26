@@ -18,3 +18,8 @@ Drag the new Eave over the old one in Applications. Your settings, local data an
 ## Manual checks
 
 A real Google sign-in with the bundled client, the tour's hover, pin and keyboard steps on hardware, permission prompts, a real Canvas feed, VoiceOver, Reduce Motion and Increase Contrast.
+
+## 2.7.1
+
+- Release builds include Eave's own Google sign-in, so **Continue with Google** works without a key file. Until Google verifies the app, the consent page shows "Google hasn't verified this app": choose **Advanced → Go to Eave**.
+- Tagged release builds now fail if the Google sign-in secrets are configured but the client isn't bundled.

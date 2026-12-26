@@ -79,6 +79,8 @@ jobs:
           # Optional. Empty when the secrets aren't set, and then the release uses the import flow.
           EAVE_GOOGLE_CLIENT_ID: ${{ secrets.EAVE_GOOGLE_CLIENT_ID }}
           EAVE_GOOGLE_CLIENT_SECRET: ${{ secrets.EAVE_GOOGLE_CLIENT_SECRET }}
+          # Tagged releases must include one-click sign-in once the secrets exist.
+          EAVE_REQUIRE_GOOGLE_CLIENT: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.EAVE_GOOGLE_CLIENT_ID != '' && '1' || '0' }}
         run: ./scripts/release.sh
 
       - name: Keep the image as a workflow artifact

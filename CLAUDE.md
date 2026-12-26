@@ -6,7 +6,7 @@ The shared project rules live in AGENTS.md (also used by Codex). Follow them:
 
 ## Orientation
 
-- Native macOS 26+ app (Swift 6.2 minimum), SwiftUI with focused AppKit bridges. Current release: 2.7.0 (Easy Setup).
+- Native macOS 26+ app (Swift 6.2 minimum), SwiftUI with focused AppKit bridges. Current release: 2.7.1 (Easy Setup).
 - SwiftPM targets: `EaveDomain` (pure logic), `EavePersistence` (SQLite via `CSQLite`), `EavePlatform` (Keychain, OAuth, notifications), `EaveSync` (Google HTTP clients), `Eave` (app and views). Tests are in `Tests/EavePhaseZeroTests` (Swift Testing).
 - Read `README.md`, then the relevant file in `docs/` (architecture, ADRs, roadmap, the latest milestone note) before changing behavior.
 
