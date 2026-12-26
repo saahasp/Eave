@@ -1,0 +1,18 @@
+PRODUCT_NAME = Eave
+// Public bundle identifier (ADR 0026). Override it and set DEVELOPMENT_TEAM in the ignored
+// config/Signing.local.xcconfig, included last. See config/Signing.local.xcconfig.example.
+PRODUCT_BUNDLE_IDENTIFIER = io.github.saahasp.eave
+MACOSX_DEPLOYMENT_TARGET = 26.0
+ARCHS = arm64
+SDKROOT = macosx
+SWIFT_VERSION = 6.0
+ENABLE_DEBUG_DYLIB = NO
+ALWAYS_SEARCH_USER_PATHS = NO
+INFOPLIST_FILE = config/Info.plist
+GENERATE_INFOPLIST_FILE = NO
+ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_IDENTITY = Apple Development
+CODE_SIGN_ENTITLEMENTS = config/EaveDevelopment.entitlements
+ENABLE_APP_SANDBOX = YES
+#include? "Signing.local.xcconfig"

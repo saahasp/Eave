@@ -1,0 +1,61 @@
+.build/
+.swiftpm/
+.DS_Store
+*.xcuserstate
+xcuserdata/
+.env
+client_secret*.json
+*.provisionprofile
+*.mobileprovision
+*.p12
+*.xcresult
+
+# Local credentials, signing assets, and runtime data
+.env.*
+!.env.example
+*.local.xcconfig
+*.local.entitlements
+*.pfx
+*.pem
+*.key
+*.cer
+*.certSigningRequest
+*.sqlite*
+*.db
+*.db-wal
+*.db-shm
+DerivedData/
+*.p8
+*.db-journal
+desktop-client*.json
+credentials*.json
+
+# Packaged builds, debug symbols, and alternate OAuth downloads
+*.app/
+*.dSYM/
+*.ipa
+*.dmg
+*.pkg
+client-secret*.json
+oauth-client*.json
+oauth_client*.json
+
+# Release output from scripts/release.sh
+dist/
+
+# Local agent state and personal tooling
+.claude/worktrees/
+.claude/settings.local.json
+.codex/
+.idea/
+.vscode/
+
+# Personal data exports, feeds and captures that must never be published
+*.ics
+*.har
+*.jsonl
+*.netrc
+.netrc
+
+# Local, unpublished denylist for scripts/check-public.sh
+.public-denylist.local

@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="en" data-repo="saahasp/Eave">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Eave: the MacBook notch, alive</title>
+<meta name="description" content="Eave turns the MacBook notch into a living island for focus timers, music, meetings, files, clipboard history and coding agents. Free, open source (MIT), local-first, for macOS 26 or later.">
+<meta name="theme-color" content="#E3E5E8">
+<meta name="color-scheme" content="light">
+<link rel="canonical" href="https://saahasp.github.io/Eave/">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Eave">
+<meta property="og:title" content="Eave: the MacBook notch, alive">
+<meta property="og:description" content="A native macOS 26 notch app. Focus timer, music, calendar, shelf, clipboard, notes, system stats and agents in one black shape. Open source, local-first.">
+<meta property="og:url" content="https://saahasp.github.io/Eave/">
+<meta property="og:image" content="https://saahasp.github.io/Eave/assets/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Eave notch island open below a MacBook camera, showing a focus timer.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Eave: the MacBook notch, alive">
+<meta name="twitter:description" content="A native macOS 26 notch app. Open source, local-first, no accounts, no telemetry.">
+<meta name="twitter:image" content="https://saahasp.github.io/Eave/assets/og-image.png">
+
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="preload" href="vendor/mona-sans/IslandSans-VF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<script>document.documentElement.classList.add('js')</script>
+<script src="main.js" defer></script>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-timer" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M9.5 2.5h5M18.5 6.5l1.5-1.5"/></g></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><g fill="currentColor"><path d="M9 17.5V6.2c0-.5.3-.9.8-1l9-2.1c.6-.1 1.2.3 1.2 1v11.4h-2V8.1l-7 1.6v7.8z"/><circle cx="6.5" cy="17.8" r="3"/><circle cx="16.5" cy="15.8" r="3"/></g></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></g><circle cx="8.5" cy="14.5" r="1.3" fill="currentColor"/><circle cx="12" cy="14.5" r="1.3" fill="currentColor"/></symbol>
+  <symbol id="i-tray" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 13.5 6 5.5c.3-.8.9-1.2 1.7-1.2h8.6c.8 0 1.4.4 1.7 1.2l2.5 8"/><path d="M3.5 13.5V18a2.5 2.5 0 0 0 2.5 2.5h12a2.5 2.5 0 0 0 2.5-2.5v-4.5H15.5a3.5 3.5 0 0 1-7 0z"/></g></symbol>
+  <symbol id="i-clipboard" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4.5" width="14" height="17" rx="3"/><path d="M9 4.5V4a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 4v.5M9 11h6M9 15h4"/></g></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 20.5H7A2.5 2.5 0 0 1 4.5 18V6A2.5 2.5 0 0 1 7 3.5h10A2.5 2.5 0 0 1 19.5 6v9.5z"/><path d="M14.5 20.5v-3a2 2 0 0 1 2-2h3M8.5 8.5h7M8.5 12h5"/></g></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 17.5a9 9 0 1 1 16.4 0"/><path d="m12 13.5 4-4.5"/><circle cx="12" cy="13.5" r="1.2" fill="currentColor"/></g></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5c.4 0 .7.3.8.7.8 4.3 3.7 7.2 8 8 .4.1.7.4.7.8s-.3.7-.7.8c-4.3.8-7.2 3.7-8 8a.8.8 0 0 1-1.6 0c-.8-4.3-3.7-7.2-8-8a.8.8 0 0 1 0-1.6c4.3-.8 7.2-3.7 8-8 .1-.4.4-.7.8-.7z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m7.5 12.3 3 3 6-6.3" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-headphones" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/></g><rect x="3" y="13.5" width="5" height="7.5" rx="2.2" fill="currentColor"/><rect x="16" y="13.5" width="5" height="7.5" rx="2.2" fill="currentColor"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2.5 9a14 14 0 0 1 19 0M5.8 12.5a9.2 9.2 0 0 1 12.4 0M9.1 16a4.5 4.5 0 0 1 5.8 0"/></g><circle cx="12" cy="19.3" r="1.6" fill="currentColor"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3.5h6l-1 6 3.5 3.5h-11L10 9.5zM12 13v7.5"/></g></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M10.3 3h3.4l.5 2.4 1.7 1 2.3-.8 1.7 3-1.8 1.6v2l1.8 1.6-1.7 3-2.3-.8-1.7 1-.5 2.4h-3.4l-.5-2.4-1.7-1-2.3.8-1.7-3 1.8-1.6v-2L3.9 8.6l1.7-3 2.3.8 1.7-1z"/><circle cx="12" cy="12" r="2.8"/></g></symbol>
+  <symbol id="i-collapse" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M7 4.8c0-1 1.1-1.6 2-1.1l11 6.9c.8.5.8 1.7 0 2.2l-11 6.9c-.9.5-2-.1-2-1.1z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="5.5" y="4" width="4.5" height="16" rx="1.4" fill="currentColor"/><rect x="14" y="4" width="4.5" height="16" rx="1.4" fill="currentColor"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path fill="currentColor" d="M2.5 6.6c0-.8.9-1.3 1.6-.9l7.4 5.4c.6.4.6 1.3 0 1.8l-7.4 5.4c-.7.4-1.6-.1-1.6-.9zM12 6.6c0-.8.9-1.3 1.6-.9L21 11.1c.6.4.6 1.3 0 1.8l-7.4 5.4c-.7.4-1.6-.1-1.6-.9z"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path fill="currentColor" d="M21.5 6.6c0-.8-.9-1.3-1.6-.9l-7.4 5.4c-.6.4-.6 1.3 0 1.8l7.4 5.4c.7.4 1.6-.1 1.6-.9zM12 6.6c0-.8-.9-1.3-1.6-.9L3 11.1c-.6.4-.6 1.3 0 1.8l7.4 5.4c.7.4 1.6-.1 1.6-.9z"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3.5c2 0 3.2 1 4.3 2.7l2.4 4.6c1 1.7 2.3 2.7 4.3 2.7H21M3 17h3.5c1.4 0 2.4-.5 3.2-1.4M14.3 8.4c.8-.9 1.8-1.4 3.2-1.4H21M18.5 4.5 21 7l-2.5 2.5M18.5 14.5 21 17l-2.5 2.5"/></g></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3.5 20 6.5l-3 3M4 11.5v-1a4 4 0 0 1 4-4h12M7 20.5l-3-3 3-3M20 12.5v1a4 4 0 0 1-4 4H4"/></g></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/><path d="M4 20 20 4"/></g></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></g><rect x="5" y="10" width="14" height="11" rx="3" fill="currentColor"/></symbol>
+  <symbol id="i-fingerprint" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5.5 9.5a7 7 0 0 1 13 0M4.5 14.5c.6-.9.9-2 1-3.2M8.5 20c1-1.8 1.5-3.9 1.5-6.3a2 2 0 0 1 4 0c0 1.1-.1 2.2-.3 3.2M17.5 18.5c.6-1.6 1-3.3 1-5M12 13.7c0 3-.8 5.6-2.2 7.8M15.6 20.5l.4-1.3"/><path d="M7.6 16.8c.3-1 .4-2 .4-3.1a4 4 0 0 1 8 0"/></g></symbol>
+  <symbol id="i-airdrop" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7.8 17.2a6 6 0 1 1 8.4 0M5 20a10 10 0 1 1 14 0"/></g><path fill="currentColor" d="M12 11.5 15.5 21h-7z"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14.5V3M8 6.5l4-4 4 4M8.5 9.5H7A2.5 2.5 0 0 0 4.5 12v6.5A2.5 2.5 0 0 0 7 21h10a2.5 2.5 0 0 0 2.5-2.5V12A2.5 2.5 0 0 0 17 9.5h-1.5"/></g></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 2.5h8l5 5V19a2.5 2.5 0 0 1-2.5 2.5h-10A2.5 2.5 0 0 1 4 19V5a2.5 2.5 0 0 1 2-2.5z"/><path d="M14 2.5V7a.5.5 0 0 0 .5.5H19"/></g></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></g></symbol>
+  <symbol id="i-text" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 10.5h16M4 15h10M4 19.5h7"/></g></symbol>
+  <symbol id="i-dropper" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6.5 3.5 3.5M5 19l1-4 8.5-8.5 3 3L9 18z"/><path d="m15 5 2-2a2.1 2.1 0 0 1 3 3l-2 2"/></g></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></g></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.8 14.7 8.6l6.3.7-4.7 4.3 1.3 6.2L12 16.6l-5.6 3.2 1.3-6.2L3 9.3l6.3-.7z"/></symbol>
+  <symbol id="i-weather" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8.5 4v1.2M3.8 8.8H5M5.2 5.3l.9.9M11.8 5.3l-.9.9"/><path d="M11.7 10.2A3.6 3.6 0 1 0 5.6 12"/></g><path fill="currentColor" d="M9.5 20.5a4 4 0 0 1-.4-8 5.5 5.5 0 0 1 10.4 1.6 3.2 3.2 0 0 1-.7 6.4z"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="m15.5 10.5 6-3.5v10l-6-3.5z"/></g></symbol>
+  <symbol id="i-battery" viewBox="0 0 24 24"><rect x="2" y="7" width="18" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="21" y="10" width="1.6" height="4" rx=".8" fill="currentColor"/><rect class="b-fill" x="4" y="9" width="5" height="6" rx="1.3" fill="currentColor"/></symbol>
+  <symbol id="i-hourglass" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12M6 21h12M7.5 3v3.5L12 12l4.5-5.5V3M7.5 21v-3.5L12 12l4.5 5.5V21"/></g></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.2M12 19.8V22M2 12h2.2M19.8 12H22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></g></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path fill="currentColor" d="M20.5 14.6A8.5 8.5 0 1 1 9.4 3.5a7 7 0 0 0 11.1 11.1z"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></g></symbol>
+  <symbol id="i-keyboard" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2.5" y="5.5" width="19" height="13" rx="3"/><path d="M6 9.5h.5M9.5 9.5h.5M13 9.5h.5M16.5 9.5h1M6 12.5h.5M9.5 12.5h.5M13 12.5h.5M16.5 12.5h1M8 15.5h8"/></g></symbol>
+  <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.4-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 2.9.8.1-.7.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.3 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v12M7 11l5 5 5-5M4.5 20.5h15"/></g></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="8.5" y="8.5" width="12" height="12" rx="2.5"/><path d="M15.5 8.5V6A2.5 2.5 0 0 0 13 3.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5"/></g></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2.5"/><path d="M8.5 21h7M12 17v4"/></g></symbol>
+  <symbol id="i-shot" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4.5 9.5 2.5h5L16 4.5h2.5A2.5 2.5 0 0 1 21 7v10.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5V7a2.5 2.5 0 0 1 2.5-2.5z"/><circle cx="12" cy="12" r="4"/></g></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><rect x="2" y="7" width="18" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="21" y="10" width="1.6" height="4" rx=".8" fill="currentColor"/><path fill="currentColor" d="M12.2 8.2 7.6 12.6h3.2l-1 3.2 4.6-4.4h-3.2z"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 21h4"/></g></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><g fill="currentColor"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="2"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="2"/><rect x="13" y="13" width="7.5" height="7.5" rx="2" opacity=".5"/></g></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.5 18.5c1.2-2 3.2-3 5.5-3s4.3 1 5.5 3"/></g></symbol>
+  <symbol id="i-brush" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 3.5 11 12.5M9.5 14.5c-2.5 0-4 1.6-4 3.8 0 1-.6 1.7-1.5 2.2 5 .6 8-1.3 8-3.6z"/><path d="m11 12.5 1.5 1.5"/></g></symbol>
+  <symbol id="i-radio" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7.1 7.1a7 7 0 0 0 0 9.8M16.9 7.1a7 7 0 0 1 0 9.8M4.2 4.2a11 11 0 0 0 0 15.6M19.8 4.2a11 11 0 0 1 0 15.6"/></g><circle cx="12" cy="12" r="2.2" fill="currentColor"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12.5V5.5a1.5 1.5 0 0 1 3 0v6M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V14c0 4-2.5 7-6.5 7-2.6 0-4.2-1.4-5.5-3.6L3.4 14.6a1.5 1.5 0 0 1 2.4-1.7L8 15"/></g></symbol>
+  <symbol id="i-seal" viewBox="0 0 24 24"><path fill="currentColor" d="m12 1.8 2.4 1.7 2.9-.2 1 2.8 2.4 1.7-.9 2.8.9 2.8-2.4 1.7-1 2.8-2.9-.2L12 22.2l-2.4-1.7-2.9.2-1-2.8-2.4-1.7.9-2.8-.9-2.8 2.4-1.7 1-2.8 2.9.2z"/><path d="m8 12.3 2.8 2.8L16.2 9.6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<div class="cursor-glow" aria-hidden="true"></div>
+
+<header class="nav" id="nav">
+  <a class="wordmark" href="#top" aria-label="Eave home">
+    <img class="wordmark-icon" src="assets/icon-512.png" width="28" height="28" alt="" onload="this.parentNode.classList.add('has-icon')" onerror="this.remove()">
+    <span class="wordmark-glyph" aria-hidden="true"><i></i></span>
+    <span>Eave</span>
+  </a>
+  <nav aria-label="Sections">
+    <ul>
+      <li><a href="#tour">Tour</a></li>
+      <li><a href="#features">Features</a></li>
+      <li><a href="#privacy">Privacy</a></li>
+      <li><a href="#setup">Setup</a></li>
+      <li><a href="#faq">FAQ</a></li>
+    </ul>
+  </nav>
+  <div class="nav-end">
+    <a class="nav-gh" data-repo-link="" href="https://github.com/saahasp/Eave"><svg aria-hidden="true"><use href="#i-github"/></svg><span>GitHub</span></a>
+    <a class="nav-cta" data-repo-link="/releases/latest" href="https://github.com/saahasp/Eave/releases/latest">Download</a>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- Hero: a MacBook display whose notch is the product -->
+<section class="hero" id="top" aria-labelledby="hero-title">
+  <div class="device">
+    <div class="bezel">
+      <div class="screen screen--hero" data-design-width="1000" data-design-width-narrow="600">
+        <div class="wallpaper" aria-hidden="true"><i class="w1"></i><i class="w2"></i><i class="w3"></i></div>
+        <div class="screen-glow" aria-hidden="true"></div>
+        <div class="scaler">
+          <div class="menubar" aria-hidden="true">
+            <div class="mb-left"><b>Eave</b><span>File</span><span>Edit</span><span>View</span></div>
+            <div class="mb-right"><svg><use href="#i-wifi"/></svg><span class="mb-batt-wrap" title="86%, 5 h 20 min left"><svg class="mb-batt"><use href="#i-battery"/></svg><span class="mb-pct">86%</span><span class="mb-tip"><b>Battery 86%</b><span>5 h 20 min left</span></span></span><span class="mb-clock" data-clock>Fri 9:41</span></div>
+          </div>
+          <div class="island" data-island="hero" data-module="music"></div>
+        </div>
+        <div class="hero-copy">
+          <h1 id="hero-title" class="split">The notch, alive.</h1>
+          <p class="hero-lede">Eave turns the black notch on your MacBook into a living island. Your timer, music, meetings and agents sit beside the camera and spring open when you hover. Free, open source, and nothing leaves your Mac unless you connect it.</p>
+          <div class="hero-actions">
+            <a class="btn btn--light" data-repo-link="/releases/latest" href="https://github.com/saahasp/Eave/releases/latest"><svg aria-hidden="true"><use href="#i-download"/></svg>Download for macOS</a>
+            <a class="btn btn--ghost" data-repo-link="" href="https://github.com/saahasp/Eave"><svg aria-hidden="true"><use href="#i-github"/></svg>View the source</a>
+          </div>
+          <p class="hero-req">macOS 26 or later, on Apple silicon or Intel. MIT license.</p>
+        </div>
+        <noscript><p class="noscript-note">Turn on JavaScript to play with the notch. Everything else on this page works without it.</p></noscript>
+      </div>
+    </div>
+    <div class="device-base" aria-hidden="true"><i></i></div>
+  </div>
+
+  <div class="hero-try" data-hero-controls>
+    <p class="hero-hint">Hover or tap the notch to open it, click to keep it open, or swipe it sideways to skip a track. With a keyboard, tab to it and press Return.</p>
+    <div class="peek-chips" role="group" aria-label="Show a peek">
+      <span class="peek-chips-label">Show a peek</span>
+      <button type="button" data-peek="meeting">Meeting in 1 min</button>
+      <button type="button" data-peek="track">Track change</button>
+      <button type="button" data-peek="power">Unplugged</button>
+      <button type="button" data-peek="charging">Plugged in</button>
+      <button type="button" data-peek="headphones">Headphones</button>
+      <button type="button" data-peek="task">Task done</button>
+      <button type="button" data-peek="online">Back online</button>
+      <button type="button" class="peek-auto" data-peek-auto aria-pressed="true">Auto peeks on</button>
+    </div>
+    <p class="sr-only" aria-live="polite" data-hero-live></p>
+  </div>
+</section>
+
+<!-- Tour: the island pins and morphs into each module -->
+<section class="tour" id="tour" aria-labelledby="tour-title">
+  <div class="tour-head">
+    <h2 id="tour-title" class="split">One shape, eleven modules.</h2>
+    <p class="lede">Every module opens at the same width, so switching never moves the sides. Only the height changes. Choose which modules you want in Settings.</p>
+  </div>
+  <div class="tour-body">
+    <div class="tour-stage" aria-hidden="true">
+      <div class="screen screen--tour" data-design-width="720" data-design-width-narrow="620">
+        <div class="wallpaper wallpaper--tour"><i class="w1"></i><i class="w2"></i><i class="w3"></i></div>
+        <div class="scaler">
+          <div class="menubar menubar--slim"><div class="mb-left"><b>Eave</b></div><div class="mb-right"><span data-clock>Fri 9:41</span></div></div>
+          <div class="island" data-island="tour" data-module="closed"></div>
+        </div>
+      </div>
+      <ol class="tour-rail">
+        <li data-rail="closed">Closed</li><li data-rail="focus">Focus</li><li data-rail="music">Music</li><li data-rail="calendar">Calendar</li><li data-rail="shelf">Shelf</li><li data-rail="clipboard">Clipboard</li><li data-rail="notes">Notes</li><li data-rail="system">System</li><li data-rail="agents">Agents</li>
+      </ol>
+    </div>
+    <div class="tour-steps">
+      <article class="tour-step" data-step="closed">
+        <h3>It starts as the notch</h3>
+        <p>With nothing running, Eave hides inside the camera housing. Start something and the island grows ears: a progress ring on the left of the camera, the time left on the right.</p>
+      </article>
+      <article class="tour-step" data-step="focus">
+        <h3>Focus timer</h3>
+        <p>Focus or Pomodoro for 5 to 180 minutes, linked to a task. Pause, add five minutes or stop from the closed notch, and see this week's streak when it opens.</p>
+      </article>
+      <article class="tour-step" data-step="music">
+        <h3>Music</h3>
+        <p>Apple Music and Spotify, with artwork, a scrubber, shuffle and repeat, and the output device. Swipe the closed notch to skip a track.</p>
+      </article>
+      <article class="tour-step" data-step="calendar">
+        <h3>Calendar</h3>
+        <p>Google Calendar and Canvas deadlines in a mini month and a day agenda. Join Zoom, Meet or Teams with one click a minute before it starts. Weather from Open-Meteo, if you turn it on.</p>
+      </article>
+      <article class="tour-step" data-step="shelf">
+        <h3>Shelf</h3>
+        <p>Drop files, images or text on the notch to keep them for later. AirDrop them, zip them or combine them into a PDF, then drag them out where they belong.</p>
+      </article>
+      <article class="tour-step" data-step="clipboard">
+        <h3>Clipboard history</h3>
+        <p>Text, links, images and colors, searchable and pinnable, with a color picker. It skips passwords, concealed items and anything that looks like a token or sign-in link.</p>
+      </article>
+      <article class="tour-step" data-step="notes">
+        <h3>Notes</h3>
+        <p>Quick notes that save as you type. Pin the ones that matter, search the rest, and send any note to Google Tasks.</p>
+      </article>
+      <article class="tour-step" data-step="system">
+        <h3>System</h3>
+        <p>CPU, memory, the processes working hardest, and the battery with its wattage and time left, or time to full while charging. It samples only while the module is on screen.</p>
+      </article>
+      <article class="tour-step" data-step="agents">
+        <h3>Agents</h3>
+        <p>Watch Claude Code runs work, wait for you or finish, grouped by project. Local token usage is there if you opt in, and nothing is sent anywhere.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- Features bento -->
+<section class="features" id="features" aria-labelledby="features-title">
+  <div class="section-head">
+    <h2 id="features-title" class="split">It knows what's going on.</h2>
+    <p class="lede">The closed notch shows what's running. When something happens, it says so and gets out of the way.</p>
+  </div>
+  <div class="bento">
+    <article class="card card--ink card--wide" data-tilt>
+      <div class="card-art art-activities" aria-hidden="true">
+        <div class="mini" data-act="timer"><span class="mini-l"><svg class="mini-ring" viewBox="0 0 22 22"><circle cx="11" cy="11" r="9"/><circle class="mini-ring-fill" cx="11" cy="11" r="9"/></svg></span><span class="mini-cam"></span><span class="mini-r mini-digits">18:42</span></div>
+        <div class="mini" data-act="music"><span class="mini-l"><i class="mini-art"></i></span><span class="mini-cam"></span><span class="mini-r"><span class="wave wave--sm"><i></i><i></i><i></i><i></i></span></span></div>
+        <div class="mini" data-act="meeting"><span class="mini-l mini-amber"><svg><use href="#i-calendar"/></svg></span><span class="mini-cam"></span><span class="mini-r mini-amber">in 4 min</span></div>
+        <div class="mini" data-act="agent"><span class="mini-l mini-violet"><svg><use href="#i-sparkle"/></svg></span><span class="mini-cam"></span><span class="mini-r mini-violet">Claude needs you</span></div>
+        <div class="mini" data-act="battery"><span class="mini-l mini-red"><svg><use href="#i-battery"/></svg></span><span class="mini-cam"></span><span class="mini-r mini-red">20% · 38 min</span></div>
+      </div>
+      <h3>Live activities</h3>
+      <p>A focus timer with its ring, what's playing, the next meeting, a coding agent that needs you, a low battery with the time it has left. Up to two at once, ordered by what matters most.</p>
+    </article>
+
+    <article class="card card--ink" data-tilt>
+      <div class="card-art art-peek" aria-hidden="true">
+        <div class="peekdemo"><span class="pd-l"><svg><use href="#i-check"/></svg></span><span class="mini-cam"></span><span class="pd-r"><b>Done</b> Submit lab report</span></div>
+      </div>
+      <h3>Peeks</h3>
+      <p>A finished task, a meeting in a minute, a new track, headphones connecting, the Wi-Fi coming back. The notch widens for three or four seconds, then shrinks back.</p>
+    </article>
+
+    <article class="card" data-tilt>
+      <div class="card-art art-sync" aria-hidden="true">
+        <span class="sync-dot sync-a">Tasks</span><span class="sync-line"></span><span class="sync-dot sync-b">Calendar</span>
+      </div>
+      <h3>Your Google Tasks and Calendar</h3>
+      <p>Google stays the source of truth. Edits queue on your Mac, survive restarts and send when you're back online. Canvas deadlines come from your calendar feed.</p>
+    </article>
+
+    <article class="card" data-tilt>
+      <div class="card-art art-count" aria-hidden="true"><span class="count-big">12</span><span class="count-unit">days to finals</span></div>
+      <h3>Countdowns</h3>
+      <p>Count down to exams, trips or a launch, right next to the camera.</p>
+    </article>
+
+    <article class="card card--ink" data-tilt>
+      <div class="card-art art-mirror" aria-hidden="true"><span class="mirror-lens"><i></i></span></div>
+      <h3>Camera mirror</h3>
+      <p>Check your hair before the call. The camera turns on only while the mirror is open.</p>
+    </article>
+
+    <article class="card" data-tilt>
+      <div class="card-art art-weather" aria-hidden="true"><svg><use href="#i-weather"/></svg><span>12°</span></div>
+      <h3>Weather, if you want it</h3>
+      <p>From Open-Meteo, with approximate location and no account. Off until you turn it on.</p>
+    </article>
+
+    <article class="card card--wide" data-tilt>
+      <div class="card-art art-keys" aria-hidden="true">
+        <kbd>⌃</kbd><kbd>⌥</kbd><kbd>Space</kbd><span class="keys-gap"></span><kbd>Esc</kbd><kbd>←</kbd><kbd>→</kbd><kbd>⌘1–9</kbd>
+      </div>
+      <h3>Hands, keys or trackpad</h3>
+      <p>Hover to open, click to pin, press and hold to look without pinning, swipe up to close. A global shortcut opens the notch with the keyboard ready, and typing stays with the app you were in.</p>
+    </article>
+
+    <article class="card" data-tilt>
+      <div class="card-art art-springs" aria-hidden="true"><i data-spring="snappy"></i><i data-spring="smooth"></i><i data-spring="relaxed"></i></div>
+      <h3>Motion you choose</h3>
+      <p>Snappy, Smooth or Relaxed springs and a speed setting. Reduce Motion turns every spring into a quick fade.</p>
+    </article>
+
+    <article class="card card--wide" data-tilt>
+      <div class="card-art art-nonotch" aria-hidden="true"><span class="float-tab"></span></div>
+      <h3>No notch? No problem</h3>
+      <p>On an external display or a Mac without a notch, Eave shows a floating notch panel at the top of the screen instead.</p>
+    </article>
+  </div>
+</section>
+
+<!-- Privacy demo -->
+<section class="privacy" id="privacy" aria-labelledby="privacy-title">
+  <div class="privacy-copy">
+    <h2 id="privacy-title" class="split">Private when your screen isn't.</h2>
+    <p class="lede">Share your screen in Zoom, Webex or Teams, or mirror to a projector, and Eave hides titles on its own. Try it.</p>
+    <div class="privacy-controls">
+      <button type="button" class="btn btn--ink" data-share aria-pressed="false"><svg aria-hidden="true"><use href="#i-screen"/></svg><span>Start screen share</span></button>
+      <button type="button" class="btn btn--outline" data-screenshot><svg aria-hidden="true"><use href="#i-shot"/></svg>Take a screenshot</button>
+    </div>
+    <p class="privacy-status" data-privacy-status aria-live="polite">Privacy mode is off. Titles are visible.</p>
+    <ul class="checks">
+      <li>Turns on by itself while the screen is shared or mirrored, using public APIs and no extra permissions.</li>
+      <li>One click turns it on for an hour, for browser shares it can't detect.</li>
+      <li>The notch is left out of screenshots and screen recordings by default.</li>
+      <li>Clipboard and Notes can wait behind Touch ID or your password.</li>
+      <li>Clipboard history pauses during privacy mode and never keeps things that look like passwords, API keys or sign-in links.</li>
+    </ul>
+  </div>
+  <div class="privacy-demo" aria-hidden="true">
+    <div class="screen screen--privacy" data-design-width="720" data-design-width-narrow="600">
+      <div class="wallpaper wallpaper--privacy"><i class="w1"></i><i class="w2"></i><i class="w3"></i></div>
+      <div class="scaler">
+        <div class="menubar">
+          <div class="mb-left"><b>Eave</b><span>File</span></div>
+          <div class="mb-right"><span class="share-chip"><i></i>Sharing</span></div>
+        </div>
+        <div class="pv-island">
+          <div class="pv-band"><span class="share-chip"><i></i>Sharing</span><span class="pv-eye"><svg><use href="#i-eye-off"/></svg></span></div>
+          <div class="pv-cols">
+            <div class="pv-col">
+              <p class="pv-h">Today</p>
+              <ul class="pv-list">
+                <li><span class="pv-time">10:30</span><span class="r">Design review with Priya</span></li>
+                <li><span class="pv-time">1:00</span><span class="r">Lab 3: titration write-up</span></li>
+                <li><span class="pv-time">4:15</span><span class="r">Dentist, Elm Street</span></li>
+              </ul>
+              <div class="pv-now"><i class="pv-art"></i><div><p class="r pv-t">Glass Harbor</p><p class="r pv-s">The Quiet Hours</p></div></div>
+            </div>
+            <div class="pv-col pv-clip">
+              <p class="pv-h">Clipboard</p>
+              <ul class="pv-list pv-cliplist">
+                <li><span class="r">Meeting notes: launch on Friday</span></li>
+                <li><span class="r">github.com/saahasp/Eave</span></li>
+                <li><span class="r">#3FB5C8</span></li>
+              </ul>
+              <div class="pv-hidden"><svg><use href="#i-eye-off"/></svg><p><b>Clipboard hidden</b><br>Your screen is being shared.</p><span class="pv-off">Turn Off Privacy Mode</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="flash"></div>
+      <figure class="shot-thumb">
+        <div class="shot-thumb-screen"><i class="tm"></i></div>
+        <figcaption>Screenshot: no notch in it.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- Guided setup -->
+<section class="setup" id="setup" aria-labelledby="setup-title">
+  <div class="section-head">
+    <h2 id="setup-title" class="split">Set up in three minutes.</h2>
+    <p class="lede">The first time Eave opens, a guided walkthrough turns on the notch and takes you through twelve short steps. Every switch is the real setting, so it works the moment you flip it.</p>
+  </div>
+  <div class="setup-body">
+    <div class="setup-win" data-setup>
+      <div class="sw-chrome" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="sw-side">
+        <div class="sw-head"><b>Set Up Eave</b><span>About 3 minutes</span></div>
+        <ol class="sw-steps" aria-label="Setup steps">
+          <li data-setup-step="welcome" data-icon="sun" data-chip="Hello"><button type="button" class="sw-step" aria-label="Step 1, Welcome"><span class="sw-ico" aria-hidden="true"><svg><use href="#i-sun"/></svg></span><span class="sw-name">Welcome</span><span class="sw-mark" aria-hidden="true"></span></button><p>Your notch becomes a home for focus, tasks, calendar and music. Every choice takes effect right away.</p></li>
+          <li data-setup-step="basics" data-icon="brush" data-chip="Light, Dark or Auto"><button type="button" class="sw-step" aria-label="Step 2, Appearance"><span class="sw-ico" aria-hidden="true"><svg><use href="#i-brush"/></svg></span><span class="sw-name">Appearance</span><span class="sw-mark" aria-hidden="true"></span></button><p>Pick a look, choose what the menu bar shows and set the shortcut that opens the command bar from any app.</p></li>
+          <li data-setup-step="notch" data-icon="timer" data-chip="24:18"><button type="button" class="sw-step" aria-label="Step 3, The Notch"><span class="sw-ico" aria-hidden="true"><svg><use href="#i-timer"/></svg></span><span class="sw-name">The Notch</span><span class="sw-mark" aria-hidden="true"></span></button><p>Turn the notch on with one switch and try the live preview: hover over it, or click to pin it open.</p></li>
+          <li data-setup-step="modules" data-icon="grid" data-chip="8 of 11 shown"><button type="button" class="sw-step" aria-label="Step 4, Modules"><span class="sw-ico" aria-hidden="true"><svg><use href="#i-grid"/></svg></span><span class="sw-name">Modules</span><span class="sw-mark" aria-hidden="true"></span></button><p>Each module is a page in the open notch. Turn on the ones you want and drag them into order.</p></li>
+          <li data-setup-step="activities" data-icon="radio" data-chip="in 4 min"><button type="button" class="sw-step" aria-label="Step 5, Live Activities"><span class="sw-ico" aria-hidden="true"><svg><use href="#i-radio"/></svg></span><span class="sw-name">Live Activities</span><span class="sw-mark" aria-hidden="true"></span></button><p>The closed notch shows what is happening now and widens briefly when something changes.</p></li>
+          <li data-setup-step="focus" data-icon="timer" data-chip="25:00"><button type="button" class="sw-step" aria-label="Step 6, Focus"><span class="sw-ico" aria-hidden="true"><svg><use href="#i-timer"/></svg></span><span class="sw-name">Focus</span><span class="sw-mark" aria-hidden="true"></span></button><p>Set a default session, shape your Pomodoro rounds and say when you usually study.</p></li>
+          <li data-setup-step="notifications" data-icon="bell" data-chip="Due in 3 h"><button type="button" class="sw-step" aria-label="Step 7, Notifications"><span class="sw-ico" aria-hidden="true"><svg><use href="#i-bell"/></svg></span><span class="sw-name">Notifications</span><span class="sw-mark" aria-hidden="true"></span></button><p>Reminders before deadlines and a nudge about free time to study. Nothing is sent until you allow it.</p></li>
+          <li data-setup-step="accounts" data-icon="person" data-chip="Google connected"><button type="button" class="sw-step" aria-label="Step 8, Accounts"><span class="sw-ico" aria-hidden="true"><svg><use href="#i-person"/></svg></span><span class="sw-name">Accounts</span><span class="sw-mark" aria-hidden="true"></span></button><p>Bring in Google Tasks, Google Calendar, a Canvas feed or Reminders. All optional.</p></li>
+          <li data-setup-step="media" data-icon="music" data-chip="12°, partly cloudy"><button type="button" class="sw-step" aria-label="Step 9, Music &amp; Weather"><span class="sw-ico" aria-hidden="true"><svg><use href="#i-music"/></svg></span><span class="sw-name">Music &amp; Weather</span><span class="sw-mark" aria-hidden="true"></span></button><p>Pick a music player, set up the camera mirror and turn on the forecast if you want it.</p></li>
+          <li data-setup-step="shelf" data-icon="tray" data-chip="3 files"><button type="button" class="sw-step" aria-label="Step 10, Shelf &amp; Clipboard"><span class="sw-ico" aria-hidden="true"><svg><use href="#i-tray"/></svg></span><span class="sw-name">Shelf &amp; Clipboard</span><span class="sw-mark" aria-hidden="true"></span></button><p>Drop files on the notch to keep them close, find something you copied earlier, or jot a note.</p></li>
+          <li data-setup-step="privacy" data-icon="hand" data-chip="Hidden while sharing"><button type="button" class="sw-step" aria-label="Step 11, Privacy &amp; Agents"><span class="sw-ico" aria-hidden="true"><svg><use href="#i-hand"/></svg></span><span class="sw-name">Privacy &amp; Agents</span><span class="sw-mark" aria-hidden="true"></span></button><p>Keep the notch discreet while you share your screen, and follow coding agents as they work.</p></li>
+          <li data-setup-step="finish" data-icon="seal" data-chip="You’re all set"><button type="button" class="sw-step" aria-label="Step 12, All Set"><span class="sw-ico" aria-hidden="true"><svg><use href="#i-seal"/></svg></span><span class="sw-name">All Set</span><span class="sw-mark" aria-hidden="true"></span></button><p>A summary of what you turned on, with a Change link back to any step. Then the notch opens to show it working.</p></li>
+        </ol>
+        <div class="sw-progress" aria-hidden="true"><span class="sw-meter"><i data-setup-meter></i></span><span class="sw-count" data-setup-count>Step 1 of 12</span></div>
+      </div>
+      <div class="sw-main" id="setup-main">
+        <div class="sw-art" aria-hidden="true">
+          <div class="sw-notch"><span class="sw-notch-l" data-setup-icon><svg><use href="#i-sun"/></svg></span><span class="mini-cam"></span><span class="sw-notch-r" data-setup-chip>Hello</span></div>
+          <div class="sw-rail" data-setup-rail></div>
+        </div>
+        <p class="sw-kicker" data-setup-kicker>Step 1 of 12</p>
+        <h3 data-setup-title>Welcome</h3>
+        <p class="sw-text" data-setup-text>Your notch becomes a home for focus, tasks, calendar and music. Every choice takes effect right away.</p>
+        <div class="sw-foot" aria-hidden="true"><span class="sw-btn">Back</span><span class="sw-btn">Skip</span><span class="sw-btn sw-btn--primary">Continue</span></div>
+      </div>
+    </div>
+    <div class="setup-copy">
+      <ul class="checks">
+        <li>Asks for each permission only when you press its button, never up front.</li>
+        <li>Skip any step. Quit halfway and everything you chose so far is kept.</li>
+        <li>Adds no permissions, accounts or network connections of its own.</li>
+        <li>Run it again any time from Settings, General, <b>Run Setup Again</b>, or from the menu bar.</li>
+      </ul>
+      <button type="button" class="btn btn--outline setup-play" data-setup-play aria-pressed="true"><svg aria-hidden="true"><use href="#i-pause"/></svg><span>Pause the walkthrough</span></button>
+    </div>
+  </div>
+  <div class="shots shots--setup">
+    <figure class="shot shot--setup"><div class="shot-frame"><picture><source srcset="assets/shots/setup-welcome.webp" type="image/webp"><img src="assets/shots/setup-welcome.png" alt="The Set Up Eave window on its Welcome step, with the step list on the left." loading="lazy" decoding="async"></picture><div class="shot-ph shot-ph--setup" aria-hidden="true"><i></i></div></div><figcaption>Welcome</figcaption></figure>
+    <figure class="shot shot--setup"><div class="shot-frame"><picture><source srcset="assets/shots/setup-notch.webp" type="image/webp"><img src="assets/shots/setup-notch.png" alt="The Notch step of setup, with a switch that turns the notch on and a live preview." loading="lazy" decoding="async"></picture><div class="shot-ph shot-ph--setup" aria-hidden="true"><i></i></div></div><figcaption>The Notch</figcaption></figure>
+    <figure class="shot shot--setup"><div class="shot-frame"><picture><source srcset="assets/shots/setup-finish.webp" type="image/webp"><img src="assets/shots/setup-finish.png" alt="The All Set step, summarizing what each step turned on, with a Start Using Eave button." loading="lazy" decoding="async"></picture><div class="shot-ph shot-ph--setup" aria-hidden="true"><i></i></div></div><figcaption>All Set</figcaption></figure>
+  </div>
+</section>
+
+<!-- Real screenshots -->
+<section class="gallery" id="shots" aria-labelledby="shots-title">
+  <div class="section-head">
+    <h2 id="shots-title" class="split">The real thing.</h2>
+    <p class="lede">Screenshots from Eave 2.6, rendered with sample data.</p>
+  </div>
+  <div class="shots">
+    <figure class="shot shot--hero"><div class="shot-frame"><picture><source srcset="assets/shots/hero-open-music.webp" type="image/webp"><img src="assets/shots/hero-open-music.png" width="2400" height="1500" alt="The open Eave notch playing music, with album art, a scrubber and transport controls." loading="lazy" decoding="async"></picture><div class="shot-ph" aria-hidden="true"><i></i></div></div><figcaption>Music, open</figcaption></figure>
+    <figure class="shot"><div class="shot-frame"><picture><source srcset="assets/shots/open-focus.webp" type="image/webp"><img src="assets/shots/open-focus.png" width="2400" height="1500" alt="The Focus module with a progress ring, the linked task and this week's focus." loading="lazy" decoding="async"></picture><div class="shot-ph" aria-hidden="true"><i></i></div></div><figcaption>Focus</figcaption></figure>
+    <figure class="shot"><div class="shot-frame"><picture><source srcset="assets/shots/open-calendar.webp" type="image/webp"><img src="assets/shots/open-calendar.png" width="2400" height="1500" alt="The Calendar module with a mini month, the next meeting and a day agenda." loading="lazy" decoding="async"></picture><div class="shot-ph" aria-hidden="true"><i></i></div></div><figcaption>Calendar</figcaption></figure>
+    <figure class="shot"><div class="shot-frame"><picture><source srcset="assets/shots/open-music.webp" type="image/webp"><img src="assets/shots/open-music.png" width="2400" height="1500" alt="The Music module in the open notch." loading="lazy" decoding="async"></picture><div class="shot-ph" aria-hidden="true"><i></i></div></div><figcaption>Music</figcaption></figure>
+    <figure class="shot"><div class="shot-frame"><picture><source srcset="assets/shots/open-shelf.webp" type="image/webp"><img src="assets/shots/open-shelf.png" width="2400" height="1500" alt="The Shelf module holding dropped files, with AirDrop and share actions." loading="lazy" decoding="async"></picture><div class="shot-ph" aria-hidden="true"><i></i></div></div><figcaption>Shelf</figcaption></figure>
+    <figure class="shot"><div class="shot-frame"><picture><source srcset="assets/shots/open-clipboard.webp" type="image/webp"><img src="assets/shots/open-clipboard.png" width="2400" height="1500" alt="Clipboard history with text, links and a color." loading="lazy" decoding="async"></picture><div class="shot-ph" aria-hidden="true"><i></i></div></div><figcaption>Clipboard</figcaption></figure>
+    <figure class="shot shot--half"><div class="shot-frame"><picture><source srcset="assets/shots/open-notes.webp" type="image/webp"><img src="assets/shots/open-notes.png" width="2400" height="1500" alt="The Notes module with a list of notes and an editor." loading="lazy" decoding="async"></picture><div class="shot-ph" aria-hidden="true"><i></i></div></div><figcaption>Notes</figcaption></figure>
+    <figure class="shot shot--half"><div class="shot-frame"><picture><source srcset="assets/shots/open-system.webp" type="image/webp"><img src="assets/shots/open-system.png" width="2400" height="1500" alt="The System module with CPU, memory and battery readings and top processes." loading="lazy" decoding="async"></picture><div class="shot-ph" aria-hidden="true"><i></i></div></div><figcaption>System</figcaption></figure>
+    <figure class="shot shot--strip shot--full"><div class="shot-frame"><picture><source srcset="assets/shots/privacy-redacted.webp" type="image/webp"><img src="assets/shots/privacy-redacted.png" width="2400" height="700" alt="Privacy mode while sharing: the closed notch says a meeting starts now but leaves out its title." loading="lazy" decoding="async"></picture><div class="shot-ph shot-ph--strip" aria-hidden="true"><i></i></div></div><figcaption>Privacy mode while sharing</figcaption></figure>
+    <figure class="shot shot--strip"><div class="shot-frame"><picture><source srcset="assets/shots/compact-timer.webp" type="image/webp"><img src="assets/shots/compact-timer.png" width="2400" height="700" alt="The closed notch with a focus timer: a progress ring left of the camera and the time left on the right." loading="lazy" decoding="async"></picture><div class="shot-ph shot-ph--strip" aria-hidden="true"><i></i></div></div><figcaption>Closed, with a timer</figcaption></figure>
+    <figure class="shot shot--strip"><div class="shot-frame"><picture><source srcset="assets/shots/compact-music.webp" type="image/webp"><img src="assets/shots/compact-music.png" width="2400" height="700" alt="The closed notch with album artwork on the left and a waveform on the right." loading="lazy" decoding="async"></picture><div class="shot-ph shot-ph--strip" aria-hidden="true"><i></i></div></div><figcaption>Closed, with music</figcaption></figure>
+    <figure class="shot shot--strip"><div class="shot-frame"><picture><source srcset="assets/shots/peek-meeting.webp" type="image/webp"><img src="assets/shots/peek-meeting.png" width="2400" height="700" alt="A peek: the notch widened to say a meeting starts in one minute." loading="lazy" decoding="async"></picture><div class="shot-ph shot-ph--strip" aria-hidden="true"><i></i></div></div><figcaption>Peek, meeting</figcaption></figure>
+    <figure class="shot shot--strip"><div class="shot-frame"><picture><source srcset="assets/shots/peek-track.webp" type="image/webp"><img src="assets/shots/peek-track.png" width="2400" height="700" alt="A peek: the notch widened to show the new track." loading="lazy" decoding="async"></picture><div class="shot-ph shot-ph--strip" aria-hidden="true"><i></i></div></div><figcaption>Peek, new track</figcaption></figure>
+  </div>
+</section>
+
+<!-- Engineering numbers -->
+<section class="numbers" id="numbers" aria-labelledby="numbers-title">
+  <div class="section-head">
+    <h2 id="numbers-title" class="split">Built in the open.</h2>
+    <p class="lede">Native Swift and SwiftUI, public APIs only, event-driven instead of polling. Every decision that changes ownership, sync or permissions is written down first.</p>
+  </div>
+  <div class="readout">
+    <div class="readout-band" aria-hidden="true"><span class="readout-title"><svg><use href="#i-gauge"/></svg>System</span><span class="readout-cam"></span><span class="readout-live"><i></i>Live</span></div>
+    <dl class="stats">
+      <div class="stat"><dt>Automated tests</dt><dd><span class="num" data-count="716">716</span></dd><span class="stat-bar" style="--v:.92" aria-hidden="true"></span></div>
+      <div class="stat"><dt>Architecture decision records, 0001 to 0027 (0019 skipped)</dt><dd><span class="num" data-count="26">26</span></dd><span class="stat-bar" style="--v:.42" aria-hidden="true"></span></div>
+      <div class="stat"><dt>Notch modules</dt><dd><span class="num" data-count="11">11</span></dd><span class="stat-bar" style="--v:.3" aria-hidden="true"></span></div>
+      <div class="stat"><dt>Lines of Swift in the app and its tests, across <span data-count="190">190</span> files</dt><dd><span class="num" data-count="64324">64,324</span></dd><span class="stat-bar" style="--v:1" aria-hidden="true"></span></div>
+      <div class="stat"><dt>Third-party dependencies</dt><dd><span class="num" data-count="0">0</span></dd><span class="stat-bar stat-bar--zero" aria-hidden="true"></span></div>
+      <div class="stat"><dt>Trackers, accounts and paid services</dt><dd><span class="num" data-count="0">0</span></dd><span class="stat-bar stat-bar--zero" aria-hidden="true"></span></div>
+    </dl>
+  </div>
+</section>
+
+<!-- Download -->
+<section class="download" id="download" aria-labelledby="download-title">
+  <div class="download-hero">
+    <h2 id="download-title" class="split">Get Eave.</h2>
+    <p class="lede">For macOS 26 or later, on Apple silicon or Intel. Free and open source under the MIT license.</p>
+    <div class="magnet-wrap">
+      <a class="btn-download" data-magnetic data-repo-link="/releases/latest" href="https://github.com/saahasp/Eave/releases/latest">
+        <span class="bd-inner"><svg aria-hidden="true"><use href="#i-download"/></svg><span>Download the latest release</span></span>
+      </a>
+    </div>
+    <p class="download-note">A universal DMG (<code>Eave-2.6.0.dmg</code>, about 12 MB) from GitHub Releases, with a SHA-256 checksum beside it. No account needed.</p>
+  </div>
+
+  <div class="install">
+    <div class="install-col">
+      <h3>First launch</h3>
+      <p class="install-why">Eave is signed ad hoc, not notarized by Apple, so macOS asks you to confirm it the first time. This takes about a minute.</p>
+      <ol class="steps">
+        <li><b>Open the DMG</b> (for example <code>Eave-2.6.0.dmg</code>) from your Downloads folder.</li>
+        <li><b>Drag Eave to Applications.</b></li>
+        <li><b>Open Eave.</b> macOS says it can't verify the developer. Choose Done.</li>
+        <li><b>Allow it once.</b> Open System Settings, then Privacy &amp; Security, scroll down and choose <b>Open Anyway</b> next to the Eave message, then confirm with Touch ID or your password. After this, Eave opens normally.</li>
+        <li><b>Follow the guided setup.</b> On first launch, <a href="#setup">twelve short steps</a> turn on the notch, pick your modules and connect what you want, in about three minutes. Each permission is asked only when you press its button. Skip any step and change it later in Settings.</li>
+        <li><b>Optional: connect Google Tasks and Calendar.</b> Eave uses your own Google OAuth client, so your data goes straight between your Mac and Google. <a data-repo-link="#set-up-google-tasks-and-calendar" href="https://github.com/saahasp/Eave#set-up-google-tasks-and-calendar">Follow the Google setup steps in the README</a>. After an update, macOS may ask once for each saved Keychain item; choose <b>Always Allow</b>.</li>
+      </ol>
+      <details class="advanced">
+        <summary>Advanced: clear the quarantine flag in Terminal</summary>
+        <p>If you'd rather not use System Settings, this removes the download quarantine from the app so Gatekeeper doesn't check it. Only do this for apps you trust and downloaded from the official release page.</p>
+        <div class="code"><code>xattr -dr com.apple.quarantine /Applications/Eave.app</code><button type="button" class="copy" data-copy="xattr -dr com.apple.quarantine /Applications/Eave.app"><svg aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
+      </details>
+    </div>
+    <div class="install-col">
+      <h3>Build from source</h3>
+      <p class="install-why">Needs Xcode with the macOS 26 SDK and Swift 6.2 or later. The script builds an ad-hoc-signed app.</p>
+      <div class="code code--block"><pre><code>git clone https://github.com/<span data-repo-text>saahasp/Eave</span>.git
+cd Eave
+./scripts/build.sh
+open .build/app/release/Eave.app</code></pre><button type="button" class="copy" data-copy-block><svg aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
+      <p class="install-why">Run the test suite with <code>./scripts/test.sh</code>.</p>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="faq" id="faq" aria-labelledby="faq-title">
+  <h2 id="faq-title" class="split">Questions.</h2>
+  <div class="faq-list">
+    <details>
+      <summary>Is it safe? Is it really open source?</summary>
+      <div class="faq-a"><p>Yes. Every line is on GitHub under the MIT license, and you can build it yourself from source. Eave uses only public macOS APIs, runs in the App Sandbox, keeps credentials in your Keychain and has no third-party packages.</p></div>
+    </details>
+    <details>
+      <summary>Why does macOS warn me when I open it?</summary>
+      <div class="faq-a"><p>Apple only skips the warning for apps notarized through a paid Apple Developer membership. Eave is a free project with no paid services, so the release is signed ad hoc instead. The warning means Apple hasn't checked it, not that anything is wrong. The first-launch steps above take care of it once.</p></div>
+    </details>
+    <details>
+      <summary>What data leaves my Mac?</summary>
+      <div class="faq-a"><p>Nothing, unless you connect something. If you connect Google Tasks or Calendar, Eave talks directly to Google with your own OAuth client. A Canvas calendar feed is fetched from your school. Weather, if you turn it on, sends coordinates rounded to about a kilometer to Open-Meteo. If you use Spotify, album art loads from Spotify's image servers. There are no accounts, no analytics and no telemetry. Clipboard history, notes and focus history stay on your Mac.</p></div>
+    </details>
+    <details>
+      <summary>Does it run on Intel Macs?</summary>
+      <div class="faq-a"><p>Yes. The release is a universal build, so the same DMG runs on Apple silicon and Intel Macs with macOS 26 or later.</p></div>
+    </details>
+    <details>
+      <summary>Does it show how long my battery will last?</summary>
+      <div class="faq-a"><p>Yes. Wherever Eave shows the battery level, the time remaining sits right with it: <b>86%</b> with <b>5 h 20 min left</b> on battery, or <b>1 h 10 min to full</b> while charging. That goes for the System module, the low-battery live activity and the peek when you plug in or unplug. The estimate comes from macOS, so it appears as soon as macOS has one.</p></div>
+    </details>
+    <details>
+      <summary>Do I need a MacBook with a notch?</summary>
+      <div class="faq-a"><p>No. On a MacBook with a notch, Eave becomes the island around the camera. On an external display or a Mac without one, Eave shows a floating notch panel at the top of the screen with the same modules.</p></div>
+    </details>
+    <details>
+      <summary>Which permissions does it ask for?</summary>
+      <div class="faq-a"><p>Only the ones a feature needs, and only when you first use it: notifications, calendars and reminders, the camera for the mirror, location for weather, Automation to control Music or Spotify, and paste access for clipboard history. Privacy mode and hiding from screenshots need no permission at all.</p></div>
+    </details>
+    <details>
+      <summary>How do I uninstall it?</summary>
+      <div class="faq-a"><p>Quit Eave from its menu bar item, then drag it from Applications to the Trash. To remove its data too, delete its folder in <code>~/Library/Containers</code> (the one whose name ends in <code>eave</code>) and any Eave items in Keychain Access. If you connected Google, you can also remove its access in your Google Account's security settings.</p></div>
+    </details>
+  </div>
+</section>
+
+</main>
+
+<footer class="footer">
+  <div class="footer-top">
+    <a class="wordmark" href="#top" aria-label="Back to top"><img class="wordmark-icon" src="assets/icon-512.png" width="28" height="28" alt="" loading="lazy" onload="this.parentNode.classList.add('has-icon')" onerror="this.remove()"><span class="wordmark-glyph" aria-hidden="true"><i></i></span><span>Eave</span></a>
+    <ul class="footer-links">
+      <li><a data-repo-link="" href="https://github.com/saahasp/Eave">Source on GitHub</a></li>
+      <li><a data-repo-link="/releases" href="https://github.com/saahasp/Eave/releases">Releases</a></li>
+      <li><a data-repo-link="/issues" href="https://github.com/saahasp/Eave/issues">Report an issue</a></li>
+      <li><a data-repo-link="/blob/main/LICENSE" href="https://github.com/saahasp/Eave/blob/main/LICENSE">MIT License</a></li>
+    </ul>
+  </div>
+  <p>Built by <a href="https://github.com/saahasp">saahasp</a>. Free and open source, with no accounts and no telemetry.</p>
+  <p class="disclaimer">Eave is an independent open-source project, not affiliated with Apple. Mac, MacBook and macOS are trademarks of Apple Inc.</p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,71 @@
+#!/bin/sh
+# eave-run: run a command and report it to the Eave notch (docs/adr/0020-agent-activity-api.md).
+#
+#   eave-run [--title T] [--project P] -- command [arguments…]
+#
+# Posts running, runs the command, then posts done or failed with the exit code and duration. Exits with the
+# command's own status. The title defaults to the command name and a subcommand-like second word ("swift test"),
+# never the other arguments, which can hold paths, URLs or tokens. Set EAVE_ACTIVITY to use another reporter.
+
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+report=${EAVE_ACTIVITY:-$here/eave-activity}
+title='' project=''
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --title) title=${2:-}; shift; [ $# -gt 0 ] && shift ;;
+        --project) project=${2:-}; shift; [ $# -gt 0 ] && shift ;;
+        --) shift; break ;;
+        *) break ;;
+    esac
+done
+
+if [ $# -eq 0 ]; then
+    echo "usage: eave-run [--title T] [--project P] -- command [arguments…]" >&2
+    exit 64
+fi
+
+if [ -z "$title" ]; then
+    title=$(basename -- "$1")
+    case "${2:-}" in
+        [A-Za-z]*) case "$2" in *[!A-Za-z0-9_-]*) ;; *) title="$title $2" ;; esac ;;
+    esac
+fi
+if [ -z "$project" ]; then
+    common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || common=''
+    case "$common" in
+        */.git) project=$(basename "$(dirname "$common")") ;;
+        ?*) project=$(basename "$common") ;;
+        *) project=$(basename "$PWD") ;;
+    esac
+fi
+
+id="run-$(date +%s)-$$"
+started=$(date +%s)
+"$report" --id "$id" --status running --source terminal --title "$title" --project "$project" \
+    --detail "Started" </dev/null
+
+# The command gets the terminal's signals itself; remember an interruption and report it once it exits.
+interrupted=0
+trap 'interrupted=1' INT TERM HUP
+"$@"
+code=$?
+trap - INT TERM HUP
+
+elapsed=$(( $(date +%s) - started ))
+if [ "$elapsed" -lt 60 ]; then
+    took="${elapsed} s"
+elif [ "$elapsed" -lt 3600 ]; then
+    took="$((elapsed / 60)) min $((elapsed % 60)) s"
+else
+    took="$((elapsed / 3600)) h $((elapsed % 3600 / 60)) min"
+fi
+
+if [ "$code" -eq 0 ]; then
+    "$report" --id "$id" --status done --source terminal --detail "Finished in $took" </dev/null
+elif [ "$interrupted" = 1 ]; then
+    "$report" --id "$id" --status failed --source terminal --detail "Interrupted after $took" </dev/null
+else
+    "$report" --id "$id" --status failed --source terminal --detail "Exited with $code after $took" </dev/null
+fi
+exit "$code"

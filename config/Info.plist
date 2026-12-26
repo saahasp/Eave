@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleExecutable</key>
+	<string>Eave</string>
+	<key>CFBundleIconFile</key>
+	<string>Eave.icns</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleName</key>
+	<string>Eave</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLName</key>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>eave</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleShortVersionString</key>
+	<string>2.6.0</string>
+	<key>CFBundleVersion</key>
+	<string>11</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>26.0</string>
+	<key>NSAccentColorName</key>
+	<string>AccentColor</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Eave reads playback and controls Spotify or Apple Music when you use the Music module.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Eave displays a live camera mirror while the Camera module is open.</string>
+	<key>NSFocusStatusUsageDescription</key>
+	<string>Eave shows when a Focus is on beside the notch.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSLocationUsageDescription</key>
+	<string>Eave uses your approximate location to show the weather beside today's schedule.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Eave uses your approximate location to show the weather beside today's schedule.</string>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Eave reads your reminder lists and saves changes you make to reminders in Today.</string>
+	<key>NSRemindersUsageDescription</key>
+	<string>Eave reads your reminder lists and saves changes you make to reminders in Today.</string>
+</dict>
+</plist>

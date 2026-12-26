@@ -1,0 +1,10 @@
+// Copy to config/Signing.local.xcconfig (ignored by git) to sign development builds with your own team.
+// config/Eave.xcconfig includes it last, so these values override the tracked defaults.
+
+// Your Apple team ID, from Xcode → Settings → Accounts. A free Personal Team works for development builds.
+DEVELOPMENT_TEAM = YOUR_TEAM_ID
+
+// Optional. Your own bundle identifier, so your build keeps its sandbox container, defaults, Keychain items
+// and privacy grants apart from the public io.github.saahasp.eave build. Public releases from
+// scripts/release.sh always use io.github.saahasp.eave.
+// PRODUCT_BUNDLE_IDENTIFIER = com.example.eave

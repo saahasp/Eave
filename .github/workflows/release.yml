@@ -1,0 +1,100 @@
+# Builds the free, ad-hoc signed Eave disk image and attaches it to the GitHub Release for the pushed tag
+# (ADR 0026, docs/releasing.md). Uses only the workflow's GITHUB_TOKEN: no certificates, secrets or paid services.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch: # Builds the image as a workflow artifact without publishing a release.
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    # A maintainer may build and upload the image locally (docs/releasing.md). Then there is nothing to rebuild.
+    runs-on: ubuntu-latest
+    outputs:
+      needed: ${{ steps.release.outputs.needed }}
+    steps:
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          needed=true
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            assets="$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null || true)"
+            if grep -q '\.dmg$' <<<"$assets"; then
+              echo "Release $GITHUB_REF_NAME already has a disk image; skipping the build."
+              needed=false
+            fi
+          fi
+          echo "needed=$needed" >> "$GITHUB_OUTPUT"
+
+  dmg:
+    needs: check
+    if: needs.check.outputs.needed == 'true'
+    # Eave needs the macOS 26 SDK or later and Swift 6.2 or later. Move this label forward as GitHub adds images.
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select the newest Xcode
+        run: |
+          set -euo pipefail
+          xcode="$(ls -d /Applications/Xcode*.app | grep -Ev 'beta|Beta|RC' | sort -V | tail -n 1)"
+          sudo xcode-select --switch "$xcode/Contents/Developer"
+          xcodebuild -version
+          swift --version
+          sdk="$(xcrun --sdk macosx --show-sdk-version)"
+          echo "macOS SDK $sdk"
+          if [[ "${sdk%%.*}" -lt 26 ]]; then
+            echo "::error::This runner's newest Xcode has the macOS $sdk SDK. Eave needs macOS 26 or later. Build locally with scripts/release.sh and upload with gh release upload."
+            exit 1
+          fi
+
+      - name: Check the tag matches Info.plist
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          set -euo pipefail
+          plist="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' config/Info.plist)"
+          if [[ "${GITHUB_REF_NAME#v}" != "$plist" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match CFBundleShortVersionString $plist."
+            exit 1
+          fi
+
+      - name: Run tests
+        run: ./scripts/test.sh
+
+      - name: Build the disk image
+        run: ./scripts/release.sh
+
+      - name: Keep the image as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Eave-dmg
+          path: |
+            dist/Eave-*.dmg
+            dist/Eave-*.dmg.sha256
+          if-no-files-found: error
+
+      - name: Publish to the GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          files=("dist/Eave-$version.dmg" "dist/Eave-$version.dmg.sha256")
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${files[@]}" --verify-tag --generate-notes \
+              --title "Eave $version"
+          fi

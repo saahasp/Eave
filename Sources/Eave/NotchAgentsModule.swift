@@ -1,0 +1,249 @@
+import EaveDomain
+import SwiftUI
+
+// Owner: agents stream (Eave 2.6 · Notch Platform). The Agents module: runs reported by local tools through
+// AgentActivity.swift, grouped by project, with each run's timeline (ADR 0020), and the opt-in Claude Code usage strip
+// from ClaudeUsage.swift (ADR 0025).
+
+extension NotchModuleLayout {
+    static let agents = NotchModuleLayout(naturalSize: CGSize(width: 440, height: 144), sizesItself: true)
+}
+
+struct NotchAgentsModule: View {
+    let controller: NotchController
+    let nowPlaying: Bool
+    @State private var expanded: Set<String> = []
+    @State private var showsEarlier = false
+    @State private var showsSetup = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var agents: AgentActivity { controller.agents }
+
+    /// Where the full set-up steps live: docs/notes/notch-agents.md.
+    static let instructions = URL(string: "https://github.com/saahasp/Eave/blob/main/docs/notes/notch-agents.md")!
+
+    var body: some View {
+        TimelineView(.everyMinute) { context in
+            module(now: context.date)
+        }
+    }
+
+    private func module(now: Date) -> some View {
+        _ = agents.revision
+        let (groups, earlier) = AgentProjectGroup.groups(agents.runs, at: now)
+        let rows = groups.reduce(0) { $0 + $1.runs.count }
+        let finished = agents.runs.contains { $0.status.isFinished }
+        let showsUsage = agents.usage.state != .off
+        let height = Self.height(groups: groups.count, rows: rows, events: expandedEvents(groups),
+                                 earlier: earlier.isEmpty ? nil : showsEarlier ? earlier.count : 0,
+                                 setup: showsSetup || agents.runs.isEmpty, usage: showsUsage, nowPlaying: nowPlaying)
+        return VStack(alignment: .leading, spacing: JSpace.xs) {
+            NotchModuleHeader(title: "Agents", count: agents.runs.isEmpty ? nil : agents.runs.count) {
+                if finished {
+                    Button("Clear Finished") { withAnimation(JMotion.standard(reduceMotion)) { agents.clearFinished() } }
+                        .buttonStyle(NotchPillButtonStyle())
+                        .help("Clear every done and failed run")
+                }
+                Button {
+                    withAnimation(JMotion.standard(reduceMotion)) { showsSetup.toggle() }
+                } label: {
+                    Image(systemName: showsSetup ? "questionmark.circle.fill" : "questionmark.circle")
+                }
+                .buttonStyle(NotchIconButtonStyle.quiet(size: 26))
+                .accessibilityLabel(showsSetup ? "Hide set-up instructions" : "Show set-up instructions")
+                .help("Set up")
+            }
+            if showsUsage { ClaudeUsageStrip(usage: agents.usage) }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    if showsSetup || agents.runs.isEmpty {
+                        setup
+                    }
+                    ForEach(groups, id: \.project) { group in
+                        JGroupLabel(title: group.project, count: group.runs.count)
+                        ForEach(group.runs) { run in runRow(run, now: now) }
+                    }
+                    if !earlier.isEmpty { earlierList(earlier, now: now) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .onChange(of: height, initial: true) { _, height in controller.sizeExpandedModule(.agents, height: height) }
+        .onAppear(perform: agents.usage.moduleAppeared)
+        .onDisappear(perform: agents.usage.moduleDisappeared)
+    }
+
+    // MARK: Rows
+
+    private func runRow(_ run: AgentRun, now: Date) -> some View {
+        let appearance = run.appearance(at: now)
+        let open = expanded.contains(run.id)
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: appearance.symbol).foregroundStyle(appearance.color)
+                    .frame(width: 16).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: JSpace.xs) {
+                        Text(run.displayTitle).font(NotchStyle.rowTitle).foregroundStyle(.notchPrimary).lineLimit(1)
+                        Image(systemName: run.source.symbol).imageScale(.small).foregroundStyle(.notchSecondary)
+                            .accessibilityHidden(true)
+                    }
+                    Text(run.detail ?? appearance.label)
+                        .font(JFont.caption).foregroundStyle(.notchSecondary).lineLimit(1)
+                }
+                Spacer(minLength: JSpace.xs)
+                elapsed(run, now: now)
+                    .font(JFont.caption.monospacedDigit()).foregroundStyle(.notchSecondary).lineLimit(1).fixedSize()
+                JRowActions {
+                    Button("Clear", systemImage: "xmark") { clear(run) }
+                        .accessibilityLabel("Clear \(run.displayTitle)").help("Clear")
+                }
+                Button { toggle(run) } label: {
+                    Image(systemName: "chevron.right").rotationEffect(.degrees(open ? 90 : 0))
+                }
+                .buttonStyle(NotchIconButtonStyle.quiet(size: 22))
+                .accessibilityLabel(open ? "Hide timeline" : "Show timeline")
+                .help(open ? "Hide timeline" : "Show timeline")
+            }
+            if open { timeline(run) }
+        }
+        .jRow()
+        .contextMenu {
+            Button(open ? "Hide Timeline" : "Show Timeline") { toggle(run) }
+            Button("Clear") { clear(run) }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(accessibilityLabel(run, now: now, status: appearance.label))
+        .accessibilityAction(named: open ? "Hide timeline" : "Show timeline") { toggle(run) }
+        .accessibilityAction(named: "Clear") { clear(run) }
+    }
+
+    /// The current turn's elapsed time while active, its duration once finished.
+    @ViewBuilder private func elapsed(_ run: AgentRun, now: Date) -> some View {
+        if run.status.isActive, AgentRunBook.phase(of: run, at: now) == .active {
+            Text(timerInterval: run.turnStarted...Date.distantFuture, countsDown: false)
+        } else if let finished = run.finished {
+            Text(AgentDuration.short(finished.timeIntervalSince(run.turnStarted)))
+        } else {
+            Text(run.updated, format: .dateTime.hour().minute())
+        }
+    }
+
+    private func timeline(_ run: AgentRun) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(Array(run.timeline.reversed().enumerated()), id: \.offset) { _, event in
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(event.date, format: .dateTime.hour().minute().second())
+                        .monospacedDigit().foregroundStyle(.notchTertiary)
+                    Text(event.status.title).foregroundStyle(.notchSecondary).fixedSize()
+                    if let detail = event.detail { Text(detail).foregroundStyle(.notchPrimary).lineLimit(2) }
+                }
+                .font(JFont.caption)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(.leading, 22)
+        .padding(.top, 2)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Timeline")
+    }
+
+    private func earlierList(_ runs: [AgentRun], now: Date) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Button {
+                withAnimation(JMotion.standard(reduceMotion)) { showsEarlier.toggle() }
+            } label: {
+                HStack(spacing: JSpace.xs) {
+                    Image(systemName: "chevron.right").rotationEffect(.degrees(showsEarlier ? 90 : 0))
+                        .imageScale(.small)
+                    JGroupLabel(title: "Earlier", count: runs.count)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Earlier, \(runs.count) finished")
+            .accessibilityValue(showsEarlier ? "Expanded" : "Collapsed")
+            if showsEarlier {
+                ForEach(runs) { run in
+                    let appearance = run.appearance(at: now)
+                    HStack(spacing: 6) {
+                        Image(systemName: appearance.symbol).foregroundStyle(appearance.color).frame(width: 16)
+                            .accessibilityHidden(true)
+                        Text(run.displayTitle).font(NotchStyle.rowTitle).foregroundStyle(.notchPrimary).lineLimit(1)
+                        Text(run.projectName).font(JFont.caption).foregroundStyle(.notchSecondary).lineLimit(1)
+                        Spacer(minLength: JSpace.xs)
+                        Text(run.updated, format: .dateTime.hour().minute())
+                            .font(JFont.caption.monospacedDigit()).foregroundStyle(.notchSecondary).fixedSize()
+                        JRowActions {
+                            Button("Clear", systemImage: "xmark") { clear(run) }
+                                .accessibilityLabel("Clear \(run.displayTitle)").help("Clear")
+                        }
+                    }
+                    .jRow()
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel("\(run.displayTitle), \(run.projectName), \(appearance.label)")
+                    .accessibilityAction(named: "Clear") { clear(run) }
+                }
+            }
+        }
+    }
+
+    private var setup: some View {
+        VStack(alignment: .leading, spacing: JSpace.xs) {
+            if agents.runs.isEmpty {
+                Text("No agent runs yet.").font(NotchStyle.rowTitle).foregroundStyle(.notchPrimary)
+            }
+            Text("Claude Code hooks, Codex and scripts/eave-run report runs here. Copy the hooks from "
+                 + "scripts/claude-code-hooks.example.json into your Claude Code settings, or run a command as "
+                 + "eave-run -- swift test.")
+                .font(JFont.caption).foregroundStyle(.notchSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Link("Set-up instructions", destination: Self.instructions)
+                .font(JFont.caption)
+        }
+        .padding(.vertical, JSpace.xs)
+        .accessibilityElement(children: .contain)
+    }
+
+    // MARK: Actions
+
+    private func toggle(_ run: AgentRun) {
+        withAnimation(JMotion.standard(reduceMotion)) {
+            if expanded.contains(run.id) { expanded.remove(run.id) } else { expanded.insert(run.id) }
+        }
+    }
+
+    private func clear(_ run: AgentRun) {
+        withAnimation(JMotion.standard(reduceMotion)) {
+            expanded.remove(run.id)
+            agents.clear(run.id)
+        }
+    }
+
+    private func accessibilityLabel(_ run: AgentRun, now: Date, status: String) -> String {
+        var parts = [run.displayTitle, run.source.title, status]
+        if let detail = run.detail { parts.append(detail) }
+        if run.status.isActive {
+            parts.append("started at \(run.turnStarted.formatted(date: .omitted, time: .shortened))")
+        } else if let finished = run.finished {
+            parts.append("took \(AgentDuration.short(finished.timeIntervalSince(run.turnStarted)))")
+        }
+        return parts.joined(separator: ", ")
+    }
+
+    private func expandedEvents(_ groups: [AgentProjectGroup]) -> Int {
+        groups.flatMap(\.runs).filter { expanded.contains($0.id) }.reduce(0) { $0 + $1.timeline.count }
+    }
+
+    /// Sized to the rows shown, up to a bounded scrolling region (ADR 0003).
+    static func height(groups: Int, rows: Int, events: Int, earlier: Int?, setup: Bool, usage: Bool = false,
+                       nowPlaying: Bool) -> CGFloat {
+        var height: CGFloat = 112 + CGFloat(groups) * 21 + CGFloat(rows) * 38 + CGFloat(min(events, 8)) * 16
+        if let earlier { height += 22 + CGFloat(min(earlier, 4)) * 26 }
+        if setup { height += 84 }
+        // The Claude Code usage strip (ADR 0025).
+        if usage { height += 50 }
+        return NotchPanelSizing.withPlayback(min(300, max(144, height)), nowPlaying: nowPlaying)
+    }
+}

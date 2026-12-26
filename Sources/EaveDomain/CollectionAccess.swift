@@ -1,0 +1,98 @@
+import Foundation
+
+public enum CollectionProvider: String, Codable, Sendable {
+    case googleTasks, googleCalendar, appleReminders
+
+    public init(_ source: GoogleSource) {
+        self = source == .tasks ? .googleTasks : .googleCalendar
+    }
+
+    public var personalWritesVerified: Bool {
+        switch self {
+        case .googleTasks: true
+        case .googleCalendar: true
+        case .appleReminders: false
+        }
+    }
+}
+
+public struct CollectionKey: Codable, Hashable, Sendable {
+    public let provider: CollectionProvider
+    public let id: String
+
+    public init(_ provider: CollectionProvider, _ id: String) {
+        self.provider = provider
+        self.id = id
+    }
+}
+
+public struct CollectionWriteApproval: Codable, Hashable, Sendable {
+    public let collection: CollectionKey
+    public let account: String
+
+    public init(_ collection: CollectionKey, account: String) {
+        self.collection = collection
+        self.account = account
+    }
+}
+
+public struct CollectionAccess: Codable, Sendable {
+    public static let reminderTestListTitle = "Eave Test Reminders"
+
+    public var excludedReads: Set<CollectionKey> = []
+    // Legacy records are retained for display and never confer write access.
+    public var personalApprovals: Set<CollectionWriteApproval> = []
+    private var activePersonalApprovals: [CollectionWriteApproval: UUID]?
+    public var reminderTestApproval: CollectionWriteApproval?
+
+    public init() {}
+
+    public func reads(_ collection: CollectionKey) -> Bool { !excludedReads.contains(collection) }
+
+    public func canWrite(_ approval: CollectionWriteApproval) -> Bool {
+        reads(approval.collection) && personalApprovalID(for: approval) != nil
+    }
+
+    public func personalApprovalID(for approval: CollectionWriteApproval) -> UUID? {
+        guard approval.collection.provider.personalWritesVerified else { return nil }
+        return activePersonalApprovals?[approval]
+    }
+
+    public func googlePersonalSelection(source: GoogleSource, collectionID: String, account: String) -> GoogleWriteSelection? {
+        let approval = CollectionWriteApproval(.init(.init(source), collectionID), account: account)
+        guard reads(approval.collection), let approvalID = personalApprovalID(for: approval) else { return nil }
+        return GoogleWriteSelection(personalSubject: account, source: source, collectionID: collectionID, approvalID: approvalID)
+    }
+
+    public mutating func setPersonalApproval(_ enabled: Bool, for approval: CollectionWriteApproval) {
+        if enabled {
+            guard approval.collection.provider.personalWritesVerified, reads(approval.collection) else { return }
+            var current = activePersonalApprovals ?? [:]
+            if current[approval] == nil { current[approval] = UUID() }
+            activePersonalApprovals = current
+        } else {
+            activePersonalApprovals?.removeValue(forKey: approval)
+        }
+        personalApprovals.remove(approval)
+    }
+
+    public func googlePersonalSelections(account: String) -> [GoogleWriteSelection] {
+        (activePersonalApprovals ?? [:]).keys.compactMap { approval in
+            guard approval.account == account else { return nil }
+            switch approval.collection.provider {
+            case .googleTasks: return googlePersonalSelection(source: .tasks, collectionID: approval.collection.id, account: account)
+            case .googleCalendar: return googlePersonalSelection(source: .calendar, collectionID: approval.collection.id, account: account)
+            case .appleReminders: return nil
+            }
+        }
+    }
+
+    public func canWriteReminder(_ approval: CollectionWriteApproval, title: String) -> Bool {
+        guard approval.collection.provider == .appleReminders, reads(approval.collection) else { return false }
+        return canWrite(approval) || (reminderTestApproval == approval && title == Self.reminderTestListTitle)
+    }
+
+    public func excludedIDs(_ provider: CollectionProvider) -> Set<String> {
+        Set(excludedReads.lazy.filter { $0.provider == provider }.map(\.id))
+    }
+}

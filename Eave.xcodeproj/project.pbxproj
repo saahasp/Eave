@@ -1,0 +1,515 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 60;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A10000000000000000000025 /* Sources/Eave/Entry.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000021 /* Sources/Eave/Entry.swift */; };
+		A10000000000000000000026 /* Sources/Eave/Diagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000022 /* Sources/Eave/Diagnostics.swift */; };
+		A10000000000000000000028 /* Eave.icns in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000027 /* Eave.icns */; };
+		A22100000000000000000012 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A22100000000000000000002 /* Assets.xcassets */; };
+		A10000000000000000000041 /* EaveDomain in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000031 /* EaveDomain */; };
+		A10000000000000000000042 /* EavePersistence in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000032 /* EavePersistence */; };
+		A10000000000000000000043 /* EavePlatform in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000033 /* EavePlatform */; };
+		A10000000000000000000044 /* EaveSync in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000034 /* EaveSync */; };
+		A10000000000000000000071 /* ProductivityApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000061 /* ProductivityApp.swift */; };
+		A10000000000000000000072 /* ProductivityModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000062 /* ProductivityModel.swift */; };
+		A10000000000000000000073 /* ProductViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000063 /* ProductViews.swift */; };
+		A1000000000000000000007B /* CalendarViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000006B /* CalendarViews.swift */; };
+		A10000000000000000000075 /* GoogleViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000065 /* GoogleViews.swift */; };
+		A10000000000000000000079 /* AppleReminderViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000069 /* AppleReminderViews.swift */; };
+		A1000000000000000000007A /* WorkspaceViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000006A /* WorkspaceViews.swift */; };
+		A10000000000000000000078 /* AppleReminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000068 /* AppleReminders.swift */; };
+		A10000000000000000000077 /* GoogleWriteViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000067 /* GoogleWriteViews.swift */; };
+		A10000000000000000000076 /* GoogleWrites.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000066 /* GoogleWrites.swift */; };
+		A10000000000000000000074 /* GoogleConnections.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000064 /* GoogleConnections.swift */; };
+		A100000000000000000000D1 /* Notch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000C1; };
+		A100000000000000000000D2 /* NotchContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000C2; };
+		A100000000000000000000D3 /* NotchCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000C3; };
+		A100000000000000000000D4 /* NotchMusic.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000C4; };
+		A21000000000000000000011 /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21000000000000000000001 /* TodayView.swift */; };
+		A21000000000000000000012 /* CommandPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21000000000000000000002 /* CommandPanel.swift */; };
+		A21000000000000000000013 /* CommandBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21000000000000000000003 /* CommandBarView.swift */; };
+		A21000000000000000000014 /* CommandCaptureReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21000000000000000000004 /* CommandCaptureReview.swift */; };
+		A21000000000000000000016 /* CanvasViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21000000000000000000006 /* CanvasViews.swift */; };
+		A22100000000000000000011 /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = A22100000000000000000001 /* DesignSystem.swift */; };
+		A23000000000000000000012 /* NudgeSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A23000000000000000000002 /* NudgeSettingsView.swift */; };
+		A24B11000000000000000011 /* FocusInsightsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A24B11000000000000000001 /* FocusInsightsView.swift */; };
+		A24E1100000000000000000B /* MenuBarViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A24E1100000000000000000A /* MenuBarViews.swift */; };
+		A24F11000000000000000011 /* SettingsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A24F11000000000000000001 /* SettingsViews.swift */; };
+		A23000000000000000000011 /* NudgeCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A23000000000000000000001 /* NudgeCoordinator.swift */; };
+		A24A11000000000000000011 /* EaveIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A24A11000000000000000001 /* EaveIntents.swift */; };
+		A21000000000000000000015 /* CanvasConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21000000000000000000005 /* CanvasConnection.swift */; };
+		A25A11000000000000000011 /* RenderGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = A25A11000000000000000001 /* RenderGallery.swift */; };
+		A25A11000000000000000012 /* GalleryFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = A25A11000000000000000002 /* GalleryFixtures.swift */; };
+		A25A11000000000000000013 /* DailyBriefWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A25A11000000000000000003 /* DailyBriefWriter.swift */; };
+		A26000000000000000001001 /* NotchActivities.swift in Sources */ = {isa = PBXBuildFile; fileRef = A26000000000000000000001 /* NotchActivities.swift */; };
+		A26000000000000000001002 /* NotchActivityProviders.swift in Sources */ = {isa = PBXBuildFile; fileRef = A26000000000000000000002 /* NotchActivityProviders.swift */; };
+		A26000000000000000001003 /* NotchActivityRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = A26000000000000000000003 /* NotchActivityRegistry.swift */; };
+		A26000000000000000001004 /* NotchCompactTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = A26000000000000000000004 /* NotchCompactTab.swift */; };
+		A26000000000000000001019 /* NotchIsland.swift in Sources */ = {isa = PBXBuildFile; fileRef = A26000000000000000000019 /* NotchIsland.swift */; };
+		A260000000000000000010F1 /* NotchStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = A260000000000000000000F1 /* NotchStyle.swift */; };
+		A26000000000000000001005 /* NotchFocusModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A26000000000000000000005 /* NotchFocusModule.swift */; };
+		A26000000000000000001006 /* NotchTasksModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A26000000000000000000006 /* NotchTasksModule.swift */; };
+		A26000000000000000001007 /* NotchCalendarModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A26000000000000000000007 /* NotchCalendarModule.swift */; };
+		A26000000000000000001008 /* NotchCountdownsModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A26000000000000000000008 /* NotchCountdownsModule.swift */; };
+		A26000000000000000001009 /* NotchMusicModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A26000000000000000000009 /* NotchMusicModule.swift */; };
+		A260000000000000000010A1 /* NotchMusicStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = A260000000000000000000A1 /* NotchMusicStyle.swift */; };
+		A27300000000000000000011 /* NotchPrivacy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A27300000000000000000001 /* NotchPrivacy.swift */; };
+		A27300000000000000000012 /* NotchUnlock.swift in Sources */ = {isa = PBXBuildFile; fileRef = A27300000000000000000002 /* NotchUnlock.swift */; };
+		A27100000000000000001001 /* NotchPeeks.swift in Sources */ = {isa = PBXBuildFile; fileRef = A27100000000000000000001 /* NotchPeeks.swift */; };
+		A27100000000000000001002 /* NotchPeekSources.swift in Sources */ = {isa = PBXBuildFile; fileRef = A27100000000000000000002 /* NotchPeekSources.swift */; };
+		A27100000000000000001003 /* NotchActivitySettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A27100000000000000000003 /* NotchActivitySettings.swift */; };
+		A27200000000000000000011 /* NotchWaveform.swift in Sources */ = {isa = PBXBuildFile; fileRef = A27200000000000000000001 /* NotchWaveform.swift */; };
+		A27400000000000000000011 /* ClaudeUsage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A27400000000000000000001 /* ClaudeUsage.swift */; };
+		A27500000000000000000011 /* SetupWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = A27500000000000000000001 /* SetupWindow.swift */; };
+		A27500000000000000000012 /* SetupComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A27500000000000000000002 /* SetupComponents.swift */; };
+		A27500000000000000000013 /* SetupIllustrations.swift in Sources */ = {isa = PBXBuildFile; fileRef = A27500000000000000000003 /* SetupIllustrations.swift */; };
+		A27500000000000000000014 /* SetupStepsNotch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A27500000000000000000004 /* SetupStepsNotch.swift */; };
+		A27500000000000000000015 /* SetupStepsServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = A27500000000000000000005 /* SetupStepsServices.swift */; };
+		A27500000000000000000016 /* SetupStepsMore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A27500000000000000000006 /* SetupStepsMore.swift */; };
+		A27500000000000000000017 /* SetupIsland.swift in Sources */ = {isa = PBXBuildFile; fileRef = A27500000000000000000007 /* SetupIsland.swift */; };
+		A2600000000000000000100A /* NotchCameraModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2600000000000000000000A /* NotchCameraModule.swift */; };
+		A2600000000000000000100B /* NotchShelfModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2600000000000000000000B /* NotchShelfModule.swift */; };
+		A2600000000000000000100C /* NotchClipboardModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2600000000000000000000C /* NotchClipboardModule.swift */; };
+		A2600000000000000000100D /* NotchNotesModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2600000000000000000000D /* NotchNotesModule.swift */; };
+		A2600000000000000000100E /* NotchSystemModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2600000000000000000000E /* NotchSystemModule.swift */; };
+		A2600000000000000000100F /* NotchAgentsModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2600000000000000000000F /* NotchAgentsModule.swift */; };
+		A26000000000000000001010 /* NotchSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A26000000000000000000010 /* NotchSettingsView.swift */; };
+		A26000000000000000001011 /* NotchInteraction.swift in Sources */ = {isa = PBXBuildFile; fileRef = A26000000000000000000011 /* NotchInteraction.swift */; };
+		A26000000000000000001012 /* NotchSystemActivities.swift in Sources */ = {isa = PBXBuildFile; fileRef = A26000000000000000000012 /* NotchSystemActivities.swift */; };
+		A26000000000000000001013 /* NotchWeather.swift in Sources */ = {isa = PBXBuildFile; fileRef = A26000000000000000000013 /* NotchWeather.swift */; };
+		A26000000000000000001014 /* FocusTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = A26000000000000000000014 /* FocusTools.swift */; };
+		A26000000000000000001015 /* ShelfStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A26000000000000000000015 /* ShelfStore.swift */; };
+		A26000000000000000001016 /* ClipboardHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = A26000000000000000000016 /* ClipboardHistory.swift */; };
+		A26000000000000000001017 /* SystemStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = A26000000000000000000017 /* SystemStats.swift */; };
+		A26000000000000000001018 /* AgentActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A26000000000000000000018 /* AgentActivity.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		2F0163AD30BCF9640082367C /* File.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = File.txt; sourceTree = "<group>"; };
+		A10000000000000000000005 /* Eave.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Eave.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000021 /* Sources/Eave/Entry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/Entry.swift; sourceTree = "<group>"; };
+		A10000000000000000000022 /* Sources/Eave/Diagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/Diagnostics.swift; sourceTree = "<group>"; };
+		A10000000000000000000023 /* config/Eave.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = config/Eave.xcconfig; sourceTree = "<group>"; };
+		A10000000000000000000027 /* Eave.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = Resources/Eave.icns; sourceTree = "<group>"; };
+		A22100000000000000000002 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Resources/Assets.xcassets; sourceTree = "<group>"; };
+		A10000000000000000000061 /* ProductivityApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/ProductivityApp.swift; sourceTree = "<group>"; };
+		A10000000000000000000062 /* ProductivityModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/ProductivityModel.swift; sourceTree = "<group>"; };
+		A10000000000000000000063 /* ProductViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/ProductViews.swift; sourceTree = "<group>"; };
+		A1000000000000000000006B /* CalendarViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/CalendarViews.swift; sourceTree = "<group>"; };
+		A10000000000000000000065 /* GoogleViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/GoogleViews.swift; sourceTree = "<group>"; };
+		A10000000000000000000069 /* AppleReminderViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/AppleReminderViews.swift; sourceTree = "<group>"; };
+		A1000000000000000000006A /* WorkspaceViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/WorkspaceViews.swift; sourceTree = "<group>"; };
+		A10000000000000000000068 /* AppleReminders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/AppleReminders.swift; sourceTree = "<group>"; };
+		A10000000000000000000067 /* GoogleWriteViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/GoogleWriteViews.swift; sourceTree = "<group>"; };
+		A10000000000000000000066 /* GoogleWrites.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/GoogleWrites.swift; sourceTree = "<group>"; };
+		A10000000000000000000064 /* GoogleConnections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/GoogleConnections.swift; sourceTree = "<group>"; };
+		A100000000000000000000C1 /* Notch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/Notch.swift; sourceTree = "<group>"; };
+		A100000000000000000000C2 /* NotchContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchContent.swift; sourceTree = "<group>"; };
+		A100000000000000000000C3 /* NotchCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchCamera.swift; sourceTree = "<group>"; };
+		A100000000000000000000C4 /* NotchMusic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchMusic.swift; sourceTree = "<group>"; };
+		A21000000000000000000001 /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/TodayView.swift; sourceTree = "<group>"; };
+		A21000000000000000000002 /* CommandPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/CommandPanel.swift; sourceTree = "<group>"; };
+		A21000000000000000000003 /* CommandBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/CommandBarView.swift; sourceTree = "<group>"; };
+		A21000000000000000000004 /* CommandCaptureReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/CommandCaptureReview.swift; sourceTree = "<group>"; };
+		A21000000000000000000006 /* CanvasViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/CanvasViews.swift; sourceTree = "<group>"; };
+		A22100000000000000000001 /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/DesignSystem.swift; sourceTree = "<group>"; };
+		A23000000000000000000002 /* NudgeSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NudgeSettingsView.swift; sourceTree = "<group>"; };
+		A24B11000000000000000001 /* FocusInsightsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/FocusInsightsView.swift; sourceTree = "<group>"; };
+		A25A11000000000000000001 /* RenderGallery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/RenderGallery.swift; sourceTree = "<group>"; };
+		A25A11000000000000000002 /* GalleryFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/GalleryFixtures.swift; sourceTree = "<group>"; };
+		A25A11000000000000000003 /* DailyBriefWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/DailyBriefWriter.swift; sourceTree = "<group>"; };
+		A24E1100000000000000000A /* MenuBarViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/MenuBarViews.swift; sourceTree = "<group>"; };
+		A24F11000000000000000001 /* SettingsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/SettingsViews.swift; sourceTree = "<group>"; };
+		A23000000000000000000001 /* NudgeCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NudgeCoordinator.swift; sourceTree = "<group>"; };
+		A24A11000000000000000001 /* EaveIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/EaveIntents.swift; sourceTree = "<group>"; };
+		A21000000000000000000005 /* CanvasConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/CanvasConnection.swift; sourceTree = "<group>"; };
+		A26000000000000000000001 /* NotchActivities.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchActivities.swift; sourceTree = "<group>"; };
+		A26000000000000000000002 /* NotchActivityProviders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchActivityProviders.swift; sourceTree = "<group>"; };
+		A26000000000000000000003 /* NotchActivityRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchActivityRegistry.swift; sourceTree = "<group>"; };
+		A26000000000000000000004 /* NotchCompactTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchCompactTab.swift; sourceTree = "<group>"; };
+		A26000000000000000000019 /* NotchIsland.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchIsland.swift; sourceTree = "<group>"; };
+		A260000000000000000000F1 /* NotchStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchStyle.swift; sourceTree = "<group>"; };
+		A26000000000000000000005 /* NotchFocusModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchFocusModule.swift; sourceTree = "<group>"; };
+		A26000000000000000000006 /* NotchTasksModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchTasksModule.swift; sourceTree = "<group>"; };
+		A26000000000000000000007 /* NotchCalendarModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchCalendarModule.swift; sourceTree = "<group>"; };
+		A26000000000000000000008 /* NotchCountdownsModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchCountdownsModule.swift; sourceTree = "<group>"; };
+		A26000000000000000000009 /* NotchMusicModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchMusicModule.swift; sourceTree = "<group>"; };
+		A260000000000000000000A1 /* NotchMusicStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchMusicStyle.swift; sourceTree = "<group>"; };
+		A27300000000000000000001 /* NotchPrivacy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchPrivacy.swift; sourceTree = "<group>"; };
+		A27300000000000000000002 /* NotchUnlock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchUnlock.swift; sourceTree = "<group>"; };
+		A27100000000000000000001 /* NotchPeeks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchPeeks.swift; sourceTree = "<group>"; };
+		A27100000000000000000002 /* NotchPeekSources.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchPeekSources.swift; sourceTree = "<group>"; };
+		A27100000000000000000003 /* NotchActivitySettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchActivitySettings.swift; sourceTree = "<group>"; };
+		A27200000000000000000001 /* NotchWaveform.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchWaveform.swift; sourceTree = "<group>"; };
+		A27400000000000000000001 /* ClaudeUsage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/ClaudeUsage.swift; sourceTree = "<group>"; };
+		A27500000000000000000001 /* SetupWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/SetupWindow.swift; sourceTree = "<group>"; };
+		A27500000000000000000002 /* SetupComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/SetupComponents.swift; sourceTree = "<group>"; };
+		A27500000000000000000003 /* SetupIllustrations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/SetupIllustrations.swift; sourceTree = "<group>"; };
+		A27500000000000000000004 /* SetupStepsNotch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/SetupStepsNotch.swift; sourceTree = "<group>"; };
+		A27500000000000000000005 /* SetupStepsServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/SetupStepsServices.swift; sourceTree = "<group>"; };
+		A27500000000000000000006 /* SetupStepsMore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/SetupStepsMore.swift; sourceTree = "<group>"; };
+		A27500000000000000000007 /* SetupIsland.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/SetupIsland.swift; sourceTree = "<group>"; };
+		A2600000000000000000000A /* NotchCameraModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchCameraModule.swift; sourceTree = "<group>"; };
+		A2600000000000000000000B /* NotchShelfModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchShelfModule.swift; sourceTree = "<group>"; };
+		A2600000000000000000000C /* NotchClipboardModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchClipboardModule.swift; sourceTree = "<group>"; };
+		A2600000000000000000000D /* NotchNotesModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchNotesModule.swift; sourceTree = "<group>"; };
+		A2600000000000000000000E /* NotchSystemModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchSystemModule.swift; sourceTree = "<group>"; };
+		A2600000000000000000000F /* NotchAgentsModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchAgentsModule.swift; sourceTree = "<group>"; };
+		A26000000000000000000010 /* NotchSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchSettingsView.swift; sourceTree = "<group>"; };
+		A26000000000000000000011 /* NotchInteraction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchInteraction.swift; sourceTree = "<group>"; };
+		A26000000000000000000012 /* NotchSystemActivities.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchSystemActivities.swift; sourceTree = "<group>"; };
+		A26000000000000000000013 /* NotchWeather.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/NotchWeather.swift; sourceTree = "<group>"; };
+		A26000000000000000000014 /* FocusTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/FocusTools.swift; sourceTree = "<group>"; };
+		A26000000000000000000015 /* ShelfStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/ShelfStore.swift; sourceTree = "<group>"; };
+		A26000000000000000000016 /* ClipboardHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/ClipboardHistory.swift; sourceTree = "<group>"; };
+		A26000000000000000000017 /* SystemStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/SystemStats.swift; sourceTree = "<group>"; };
+		A26000000000000000000018 /* AgentActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/Eave/AgentActivity.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A10000000000000000000007 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000041 /* EaveDomain in Frameworks */,
+				A10000000000000000000042 /* EavePersistence in Frameworks */,
+				A10000000000000000000043 /* EavePlatform in Frameworks */,
+				A10000000000000000000044 /* EaveSync in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A10000000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				2F0163AD30BCF9640082367C /* File.txt */,
+				A10000000000000000000021 /* Sources/Eave/Entry.swift */,
+				A10000000000000000000022 /* Sources/Eave/Diagnostics.swift */,
+				A10000000000000000000063 /* ProductViews.swift */,
+				A1000000000000000000006B /* CalendarViews.swift */,
+				A10000000000000000000065 /* GoogleViews.swift */,
+				A10000000000000000000069 /* AppleReminderViews.swift */,
+				A1000000000000000000006A /* WorkspaceViews.swift */,
+				A10000000000000000000068 /* AppleReminders.swift */,
+				A10000000000000000000067 /* GoogleWriteViews.swift */,
+				A10000000000000000000066 /* GoogleWrites.swift */,
+				A10000000000000000000064 /* GoogleConnections.swift */,
+				A10000000000000000000062 /* ProductivityModel.swift */,
+				A21000000000000000000001 /* TodayView.swift */,
+				A21000000000000000000002 /* CommandPanel.swift */,
+				A21000000000000000000003 /* CommandBarView.swift */,
+				A21000000000000000000004 /* CommandCaptureReview.swift */,
+				A21000000000000000000006 /* CanvasViews.swift */,
+				A22100000000000000000001 /* DesignSystem.swift */,
+				A23000000000000000000002 /* NudgeSettingsView.swift */,
+				A24B11000000000000000001 /* FocusInsightsView.swift */,
+				A24E1100000000000000000A /* MenuBarViews.swift */,
+				A24F11000000000000000001 /* SettingsViews.swift */,
+				A23000000000000000000001 /* NudgeCoordinator.swift */,
+				A24A11000000000000000001 /* EaveIntents.swift */,
+				A21000000000000000000005 /* CanvasConnection.swift */,
+				A25A11000000000000000001 /* RenderGallery.swift */,
+				A25A11000000000000000002 /* GalleryFixtures.swift */,
+				A25A11000000000000000003 /* DailyBriefWriter.swift */,
+				A10000000000000000000061 /* ProductivityApp.swift */,
+				A100000000000000000000C4 /* NotchMusic.swift */,
+				A100000000000000000000C3 /* NotchCamera.swift */,
+				A100000000000000000000C2 /* NotchContent.swift */,
+				A100000000000000000000C1 /* Notch.swift */,
+				A26000000000000000000001 /* NotchActivities.swift */,
+				A26000000000000000000002 /* NotchActivityProviders.swift */,
+				A26000000000000000000003 /* NotchActivityRegistry.swift */,
+				A26000000000000000000004 /* NotchCompactTab.swift */,
+				A26000000000000000000019 /* NotchIsland.swift */,
+				A260000000000000000000F1 /* NotchStyle.swift */,
+				A26000000000000000000005 /* NotchFocusModule.swift */,
+				A26000000000000000000006 /* NotchTasksModule.swift */,
+				A26000000000000000000007 /* NotchCalendarModule.swift */,
+				A26000000000000000000008 /* NotchCountdownsModule.swift */,
+				A26000000000000000000009 /* NotchMusicModule.swift */,
+				A260000000000000000000A1 /* NotchMusicStyle.swift */,
+				A27300000000000000000001 /* NotchPrivacy.swift */,
+				A27300000000000000000002 /* NotchUnlock.swift */,
+				A27100000000000000000001 /* NotchPeeks.swift */,
+				A27100000000000000000002 /* NotchPeekSources.swift */,
+				A27100000000000000000003 /* NotchActivitySettings.swift */,
+				A27200000000000000000001 /* NotchWaveform.swift */,
+				A27400000000000000000001 /* ClaudeUsage.swift */,
+				A27500000000000000000001 /* SetupWindow.swift */,
+				A27500000000000000000002 /* SetupComponents.swift */,
+				A27500000000000000000003 /* SetupIllustrations.swift */,
+				A27500000000000000000004 /* SetupStepsNotch.swift */,
+				A27500000000000000000005 /* SetupStepsServices.swift */,
+				A27500000000000000000006 /* SetupStepsMore.swift */,
+				A27500000000000000000007 /* SetupIsland.swift */,
+				A2600000000000000000000A /* NotchCameraModule.swift */,
+				A2600000000000000000000B /* NotchShelfModule.swift */,
+				A2600000000000000000000C /* NotchClipboardModule.swift */,
+				A2600000000000000000000D /* NotchNotesModule.swift */,
+				A2600000000000000000000E /* NotchSystemModule.swift */,
+				A2600000000000000000000F /* NotchAgentsModule.swift */,
+				A26000000000000000000010 /* NotchSettingsView.swift */,
+				A26000000000000000000011 /* NotchInteraction.swift */,
+				A26000000000000000000012 /* NotchSystemActivities.swift */,
+				A26000000000000000000013 /* NotchWeather.swift */,
+				A26000000000000000000014 /* FocusTools.swift */,
+				A26000000000000000000015 /* ShelfStore.swift */,
+				A26000000000000000000016 /* ClipboardHistory.swift */,
+				A26000000000000000000017 /* SystemStats.swift */,
+				A26000000000000000000018 /* AgentActivity.swift */,
+				A10000000000000000000023 /* config/Eave.xcconfig */,
+				A10000000000000000000027 /* Eave.icns */,
+				A22100000000000000000002 /* Assets.xcassets */,
+				A10000000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A10000000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000005 /* Eave.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A10000000000000000000004 /* Eave */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000011 /* Build configuration list for PBXNativeTarget "Eave" */;
+			buildPhases = (
+				A10000000000000000000006 /* Sources */,
+				A10000000000000000000007 /* Frameworks */,
+				A10000000000000000000009 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Eave;
+			packageProductDependencies = (
+				A10000000000000000000031 /* EaveDomain */,
+				A10000000000000000000032 /* EavePersistence */,
+				A10000000000000000000033 /* EavePlatform */,
+				A10000000000000000000034 /* EaveSync */,
+			);
+			productName = Eave;
+			productReference = A10000000000000000000005 /* Eave.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A10000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+			};
+			buildConfigurationList = A10000000000000000000010 /* Build configuration list for PBXProject "Eave" */;
+			compatibilityVersion = "Xcode 15.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = A10000000000000000000002;
+			packageReferences = (
+				A10000000000000000000008 /* XCLocalSwiftPackageReference "." */,
+			);
+			productRefGroup = A10000000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A10000000000000000000004 /* Eave */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A10000000000000000000009 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000028 /* Eave.icns in Resources */,
+				A22100000000000000000012 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A10000000000000000000006 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000025 /* Sources/Eave/Entry.swift in Sources */,
+				A10000000000000000000026 /* Sources/Eave/Diagnostics.swift in Sources */,
+				A10000000000000000000073 /* ProductViews.swift in Sources */,
+				A1000000000000000000007B /* CalendarViews.swift in Sources */,
+				A10000000000000000000075 /* GoogleViews.swift in Sources */,
+				A10000000000000000000079 /* AppleReminderViews.swift in Sources */,
+				A1000000000000000000007A /* WorkspaceViews.swift in Sources */,
+				A10000000000000000000078 /* AppleReminders.swift in Sources */,
+				A10000000000000000000077 /* GoogleWriteViews.swift in Sources */,
+				A10000000000000000000076 /* GoogleWrites.swift in Sources */,
+				A10000000000000000000074 /* GoogleConnections.swift in Sources */,
+				A10000000000000000000072 /* ProductivityModel.swift in Sources */,
+				A21000000000000000000011 /* TodayView.swift in Sources */,
+				A21000000000000000000012 /* CommandPanel.swift in Sources */,
+				A21000000000000000000013 /* CommandBarView.swift in Sources */,
+				A21000000000000000000014 /* CommandCaptureReview.swift in Sources */,
+				A21000000000000000000016 /* CanvasViews.swift in Sources */,
+				A22100000000000000000011 /* DesignSystem.swift in Sources */,
+				A23000000000000000000012 /* NudgeSettingsView.swift in Sources */,
+				A24B11000000000000000011 /* FocusInsightsView.swift in Sources */,
+				A24E1100000000000000000B /* MenuBarViews.swift in Sources */,
+				A24F11000000000000000011 /* SettingsViews.swift in Sources */,
+				A23000000000000000000011 /* NudgeCoordinator.swift in Sources */,
+				A24A11000000000000000011 /* EaveIntents.swift in Sources */,
+				A21000000000000000000015 /* CanvasConnection.swift in Sources */,
+				A25A11000000000000000011 /* RenderGallery.swift in Sources */,
+				A25A11000000000000000012 /* GalleryFixtures.swift in Sources */,
+				A25A11000000000000000013 /* DailyBriefWriter.swift in Sources */,
+				A10000000000000000000071 /* ProductivityApp.swift in Sources */,
+				A100000000000000000000D4 /* NotchMusic.swift in Sources */,
+				A100000000000000000000D3 /* NotchCamera.swift in Sources */,
+				A100000000000000000000D2 /* NotchContent.swift in Sources */,
+				A100000000000000000000D1 /* Notch.swift in Sources */,
+				A26000000000000000001001 /* NotchActivities.swift in Sources */,
+				A26000000000000000001002 /* NotchActivityProviders.swift in Sources */,
+				A26000000000000000001003 /* NotchActivityRegistry.swift in Sources */,
+				A26000000000000000001004 /* NotchCompactTab.swift in Sources */,
+				A26000000000000000001019 /* NotchIsland.swift in Sources */,
+				A260000000000000000010F1 /* NotchStyle.swift in Sources */,
+				A26000000000000000001005 /* NotchFocusModule.swift in Sources */,
+				A26000000000000000001006 /* NotchTasksModule.swift in Sources */,
+				A26000000000000000001007 /* NotchCalendarModule.swift in Sources */,
+				A26000000000000000001008 /* NotchCountdownsModule.swift in Sources */,
+				A26000000000000000001009 /* NotchMusicModule.swift in Sources */,
+				A260000000000000000010A1 /* NotchMusicStyle.swift in Sources */,
+				A27300000000000000000011 /* NotchPrivacy.swift in Sources */,
+				A27300000000000000000012 /* NotchUnlock.swift in Sources */,
+				A27100000000000000001001 /* NotchPeeks.swift in Sources */,
+				A27100000000000000001002 /* NotchPeekSources.swift in Sources */,
+				A27100000000000000001003 /* NotchActivitySettings.swift in Sources */,
+				A27200000000000000000011 /* NotchWaveform.swift in Sources */,
+				A27400000000000000000011 /* ClaudeUsage.swift in Sources */,
+				A27500000000000000000011 /* SetupWindow.swift in Sources */,
+				A27500000000000000000012 /* SetupComponents.swift in Sources */,
+				A27500000000000000000013 /* SetupIllustrations.swift in Sources */,
+				A27500000000000000000014 /* SetupStepsNotch.swift in Sources */,
+				A27500000000000000000015 /* SetupStepsServices.swift in Sources */,
+				A27500000000000000000016 /* SetupStepsMore.swift in Sources */,
+				A27500000000000000000017 /* SetupIsland.swift in Sources */,
+				A2600000000000000000100A /* NotchCameraModule.swift in Sources */,
+				A2600000000000000000100B /* NotchShelfModule.swift in Sources */,
+				A2600000000000000000100C /* NotchClipboardModule.swift in Sources */,
+				A2600000000000000000100D /* NotchNotesModule.swift in Sources */,
+				A2600000000000000000100E /* NotchSystemModule.swift in Sources */,
+				A2600000000000000000100F /* NotchAgentsModule.swift in Sources */,
+				A26000000000000000001010 /* NotchSettingsView.swift in Sources */,
+				A26000000000000000001011 /* NotchInteraction.swift in Sources */,
+				A26000000000000000001012 /* NotchSystemActivities.swift in Sources */,
+				A26000000000000000001013 /* NotchWeather.swift in Sources */,
+				A26000000000000000001014 /* FocusTools.swift in Sources */,
+				A26000000000000000001015 /* ShelfStore.swift in Sources */,
+				A26000000000000000001016 /* ClipboardHistory.swift in Sources */,
+				A26000000000000000001017 /* SystemStats.swift in Sources */,
+				A26000000000000000001018 /* AgentActivity.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		A10000000000000000000012 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		A10000000000000000000013 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+			};
+			name = Release;
+		};
+		A10000000000000000000014 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A10000000000000000000023 /* config/Eave.xcconfig */;
+			buildSettings = {
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		A10000000000000000000015 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A10000000000000000000023 /* config/Eave.xcconfig */;
+			buildSettings = {
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A10000000000000000000010 /* Build configuration list for PBXProject "Eave" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000012 /* Debug */,
+				A10000000000000000000013 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000011 /* Build configuration list for PBXNativeTarget "Eave" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000014 /* Debug */,
+				A10000000000000000000015 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		A10000000000000000000008 /* XCLocalSwiftPackageReference "." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = .;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A10000000000000000000031 /* EaveDomain */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000000000000000000008 /* XCLocalSwiftPackageReference "." */;
+			productName = EaveDomain;
+		};
+		A10000000000000000000032 /* EavePersistence */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000000000000000000008 /* XCLocalSwiftPackageReference "." */;
+			productName = EavePersistence;
+		};
+		A10000000000000000000033 /* EavePlatform */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000000000000000000008 /* XCLocalSwiftPackageReference "." */;
+			productName = EavePlatform;
+		};
+		A10000000000000000000034 /* EaveSync */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000000000000000000008 /* XCLocalSwiftPackageReference "." */;
+			productName = EaveSync;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = A10000000000000000000001 /* Project object */;
+}
