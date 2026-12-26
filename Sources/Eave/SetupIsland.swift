@@ -215,7 +215,7 @@ private struct SetupStatusMenu: View {
                 Image(systemName: "play.circle.fill").foregroundStyle(JColor.focus)
             }
             Divider().overlay(.white.opacity(0.15))
-            ForEach(["Open Today", "Command Bar…", "Settings…"], id: \.self) { title in
+            ForEach(["Open Today", "Open Command Bar…", "Settings…"], id: \.self) { title in
                 Text(title).font(.system(size: 9.5))
             }
         }

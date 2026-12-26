@@ -179,7 +179,7 @@ struct SetupModulesStep: View {
             .frame(maxHeight: .infinity)
             .accessibilityLabel("Notch modules")
             HStack {
-                Text("\(notch.modules.count) of \(notch.order.count) shown · ⌘1 to ⌘9 follow this order")
+                Text("\(notch.modules.count) of \(notch.order.count) shown · In the open notch, ⌘1–⌘9 jump to them in this order")
                     .font(JFont.caption).foregroundStyle(.secondary)
                 Spacer()
                 Picker("Music player", selection: $notch.player) {

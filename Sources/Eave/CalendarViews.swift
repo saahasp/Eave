@@ -355,7 +355,8 @@ struct CalendarWorkspace: View {
 
     @ViewBuilder private var newEvent: some View {
         if destinations.isEmpty, status.connected {
-            Label("Read only", systemImage: "lock").font(JFont.caption).foregroundStyle(.secondary).fixedSize()
+            Label("View only", systemImage: "lock").font(JFont.caption).foregroundStyle(.secondary).fixedSize()
+                .help("To add events, choose View and Edit for a calendar you own in Settings → Lists.")
         } else if destinations.count == 1, let destination = destinations.first {
             Button(studyTitle == nil ? "New Event…" : "New Study Block…", systemImage: "plus") {
                 create(in: destination, at: selected, exactTime: false)
@@ -1241,7 +1242,7 @@ private struct CalendarSessionBlock: View {
                     Text("Study · \(session.title)").font(.caption2.weight(.semibold)).lineLimit(1)
                 } else {
                     Text(session.title).font(.caption.weight(.semibold)).lineLimit(height >= 60 ? 2 : 1)
-                    Text("Study · Local · \(time)").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                    Text("Study block · \(time)").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
@@ -1268,7 +1269,7 @@ private struct CalendarSessionRow: View {
             Image(systemName: "book").foregroundStyle(JColor.accent).frame(width: 14)
             VStack(alignment: .leading, spacing: 2) {
                 Text(session.title).font(JFont.secondary.weight(.medium)).lineLimit(1)
-                Text("\(TodayView.time(session.interval.start))–\(TodayView.time(session.interval.end)) · Study · Local plan")
+                Text("\(TodayView.time(session.interval.start))–\(TodayView.time(session.interval.end)) · Study block, only on this Mac")
                     .font(JFont.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
@@ -1382,7 +1383,7 @@ private struct CalendarInspection: View {
             Divider()
             HStack {
                 if editable { Button("Edit Event…", action: edit) }
-                else { Label("Read only or awaiting sync", systemImage: "lock").foregroundStyle(.secondary) }
+                else { Label("View only, or still syncing", systemImage: "lock").foregroundStyle(.secondary) }
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
             }

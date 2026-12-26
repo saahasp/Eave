@@ -823,7 +823,7 @@ struct FocusPage: View {
         if let today = model.focusToday {
             HStack(spacing: JSpace.l) {
                 Label("\(today.focusedMinutes) min focused today", systemImage: "chart.bar.fill")
-                Label("\(today.intervals) \(today.intervals == 1 ? "interval" : "intervals")", systemImage: "scope")
+                Label("\(today.intervals) \(today.intervals == 1 ? "session" : "sessions")", systemImage: "scope")
             }
             .font(JFont.secondary).foregroundStyle(.secondary)
             .accessibilityElement(children: .combine)
@@ -1295,13 +1295,19 @@ private struct DeadlineRow: View {
 private extension Countdown {
     var zone: TimeZone { TimeZone(identifier: timeZoneID) ?? .current }
 
+    /// "Oct 15 at 10:00 AM": the year only when it isn't this year, the time zone only when it isn't the Mac's.
     var displayDate: String {
-        var format = Date.FormatStyle()
-            .month(.abbreviated)
-            .day()
-            .year()
+        var calendar = Calendar.autoupdatingCurrent
+        calendar.timeZone = zone
+        var format = Date.FormatStyle().month(.abbreviated).day()
+        if calendar.component(.year, from: target) != calendar.component(.year, from: .now) { format = format.year() }
         format.timeZone = zone
-        if !isAllDay { format = format.hour().minute().timeZone(.specificName(.short)) }
+        if !isAllDay {
+            format = format.hour().minute()
+            if zone.secondsFromGMT(for: target) != TimeZone.autoupdatingCurrent.secondsFromGMT(for: target) {
+                format = format.timeZone(.specificName(.short))
+            }
+        }
         return target.formatted(format)
     }
 

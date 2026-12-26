@@ -93,12 +93,12 @@ final class GoogleConnections: Identifiable {
     /// Preview only (`--render-gallery`): connected sources showing fixed snapshots. Never reads Keychain or the
     /// cache, never refreshes and never reads the additional-account registry.
     init(previewSnapshots snapshots: [GoogleSource: GoogleSnapshot], connection: UUID, email: String?,
-         collections: CollectionSettings) {
+         collections: CollectionSettings, bundledClient: GoogleCredentials.DesktopClient? = nil) {
         self.collections = collections
         id = nil
         cache = GoogleCache(namespace: nil)
         credentials = GoogleCredentials(namespace: nil)
-        bundledClient = nil
+        self.bundledClient = bundledClient
         hidden = false
         previewing = true
         ready = true
@@ -127,13 +127,14 @@ final class GoogleConnections: Identifiable {
     var visibleCalendarAccounts: [GoogleConnections] { calendarConnections.filter { !$0.hidden } }
 
     var displayedCalendars: [GoogleSnapshot.CalendarList] {
-        visibleCalendarAccounts.flatMap(\.visibleAccountCalendars)
+        let accounts = visibleCalendarAccounts.filter { $0.status(.calendar).snapshot != nil }
+        return accounts.flatMap { $0.visibleAccountCalendars(named: accounts.count > 1) }
     }
 
-    private var visibleAccountCalendars: [GoogleSnapshot.CalendarList] {
+    private func visibleAccountCalendars(named: Bool) -> [GoogleSnapshot.CalendarList] {
         (status(.calendar).snapshot?.calendars ?? [])
             .filter { reads(.calendar, $0.id) }
-            .map { $0.displayed(account: id, name: accountName) }
+            .map { $0.displayed(account: id, name: named ? accountName : nil) }
     }
 
     /// Whether every visible calendar covers `day` and synced within 30 minutes of `now`, the freshness reference.
@@ -149,8 +150,9 @@ final class GoogleConnections: Identifiable {
     }
 
     func calendarProjection(on day: GoogleDay) -> [GoogleSnapshot.CalendarList] {
-        visibleCalendarAccounts.filter { $0.status(.calendar).snapshot?.containsAgendaDay(day) == true }
-            .flatMap(\.visibleAccountCalendars)
+        let named = visibleCalendarAccounts.filter { $0.status(.calendar).snapshot != nil }.count > 1
+        return visibleCalendarAccounts.filter { $0.status(.calendar).snapshot?.containsAgendaDay(day) == true }
+            .flatMap { $0.visibleAccountCalendars(named: named) }
     }
 
     func hasCalendarCoverage(on day: GoogleDay) -> Bool {
@@ -358,6 +360,20 @@ final class GoogleConnections: Identifiable {
         }
     }
 
+    /// Cancels a sign-in that's waiting on the browser and starts a fresh one, for when Google shows an error
+    /// page or the tab was closed. The new attempt gets a new port, state and PKCE verifier.
+    func restartConnectAll() {
+        guard signIn == .waitingForBrowser, let previous = signInTask else {
+            connectAll()
+            return
+        }
+        previous.cancel()
+        Task { [weak self] in
+            await previous.value
+            self?.connectAll()
+        }
+    }
+
     func cancelAuthorization() {
         if let authorizing { operations[authorizing]?.cancel() }
         if signIn.isInProgress { signInTask?.cancel() }
@@ -413,7 +429,11 @@ final class GoogleConnections: Identifiable {
                 let opened = await MainActor.run { NSWorkspace.shared.open(url) }
                 guard opened else { throw Failure.browser }
             }
-            await MainActor.run { self?.signIn = .finishing }
+            await MainActor.run {
+                self?.signIn = .finishing
+                // Bring Eave back from the browser so the person sees the result.
+                NSApp.activate()
+            }
             return result
         }, transport: network.token)
         let outcome = try await flow.run(client: choice.client)

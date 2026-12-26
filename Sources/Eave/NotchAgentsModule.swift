@@ -194,12 +194,11 @@ struct NotchAgentsModule: View {
             if agents.runs.isEmpty {
                 Text("No agent runs yet.").font(NotchStyle.rowTitle).foregroundStyle(.notchPrimary)
             }
-            Text("Claude Code hooks, Codex and scripts/eave-run report runs here. Copy the hooks from "
-                 + "scripts/claude-code-hooks.example.json into your Claude Code settings, or run a command as "
-                 + "eave-run -- swift test.")
+            Text("See your Claude Code and Codex runs here: what's running, what's waiting for you and what finished. "
+                 + "The setup guide shows how to connect them in a couple of minutes.")
                 .font(JFont.caption).foregroundStyle(.notchSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Link("Set-up instructions", destination: Self.instructions)
+            Link("Open the Setup Guide", destination: Self.instructions)
                 .font(JFont.caption)
         }
         .padding(.vertical, JSpace.xs)

@@ -52,6 +52,23 @@ final class GoogleWrites {
         ready = true
     }
 
+    /// Preview only: the one-click edit grant for `email`, with `editable` collections approved by default.
+    /// Still no Keychain, outbox or network, and every write is still refused.
+    init(preview collections: CollectionSettings, editingAs email: String, editable: [GoogleSource: [String]]) {
+        self.collections = collections
+        previewing = true
+        ready = true
+        subject = "preview-subject"
+        self.email = email
+        editsByDefault = true
+        previewEditable = Set(editable.flatMap { source, ids in ids.map { "\(source.rawValue)/\($0)" } })
+        collections.approveByDefault(editable.flatMap { source, ids in
+            ids.map { CollectionWriteApproval(.init(.init(source), $0), account: "preview-subject") }
+        })
+    }
+
+    @ObservationIgnored private var previewEditable: Set<String> = []
+
     func approval(source: GoogleSource, id: String) -> CollectionWriteApproval? {
         subject.map { .init(.init(.init(source), id), account: $0) }
     }
@@ -152,7 +169,8 @@ final class GoogleWrites {
 
     /// Whether this collection can be edited at all: a list, or a calendar the account owns.
     func canEdit(_ source: GoogleSource, _ id: String) -> Bool {
-        candidates?.personalCollections.contains { $0.source == source && $0.id == id } == true
+        if previewing { return previewEditable.contains("\(source.rawValue)/\(id)") }
+        return candidates?.personalCollections.contains { $0.source == source && $0.id == id } == true
     }
 
     func authorize() {

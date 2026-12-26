@@ -69,7 +69,7 @@ struct SetupExtrasStep: View {
 
     var body: some View {
         SetupQuickPage(title: "Add more",
-                       subtitle: "Optional. Open a card to add it; macOS asks only when you press its button.") {
+                       subtitle: "Optional. Open any card to turn it on. macOS asks for permission only when you do.") {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: JSpace.s) {

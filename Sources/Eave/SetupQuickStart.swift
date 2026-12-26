@@ -39,6 +39,8 @@ struct SetupGoogleActions {
     var state: (GoogleSource) -> State
     /// Stops a sign-in waiting on the browser.
     var cancel: () -> Void
+    /// Starts a fresh sign-in in place of one waiting on the browser.
+    var restart: () -> Void = {}
     /// Clears a finished or failed result, before trying again.
     var dismissResult: () -> Void
     /// No client at all, once restored: the screen explains the client file and offers the import.
@@ -69,6 +71,7 @@ struct SetupGoogleActions {
                 return .notConnected
             },
             cancel: google.cancelAuthorization,
+            restart: google.restartConnectAll,
             dismissResult: google.dismissSignInResult,
             needsClientFile: { google.ready && !google.hasClient },
             canImportClient: { google.ready && !google.importing && !google.isAuthorizing && !writes.authorizing },
@@ -253,6 +256,10 @@ struct SetupGoogleStep: View {
                             ProgressView().controlSize(.small)
                             Text(phase == .waiting ? "Waiting for your browser…" : "Finishing up…").font(JFont.headline)
                                 .contentTransition(.opacity)
+                            if phase == .waiting {
+                                Button("Try Again", action: google.restart).buttonStyle(.borderless)
+                                    .help("Opens a fresh Google sign-in in your browser")
+                            }
                             Button("Cancel", action: google.cancel).buttonStyle(.borderless)
                         }
                         .transition(.opacity)
@@ -301,7 +308,7 @@ struct SetupGoogleStep: View {
         case .connected(_, let missing) where phase == .partial:
             let names = missing.map(\.title).joined(separator: " and ")
             return "\(names) wasn’t allowed. Try again and leave its box checked, or continue without it."
-        case .waitingForBrowser: return "Choose your account and allow access in the browser window, then come back here."
+        case .waitingForBrowser: return "Choose your account and allow access in your browser. If Google shows an error or you closed the tab, choose Try Again."
         default: return nil
         }
     }
@@ -462,10 +469,10 @@ struct SetupFinishStep: View {
             Text(item.title).font(JFont.body.weight(.medium)).frame(width: 120, alignment: .leading)
             Text(item.value).font(JFont.caption).foregroundStyle(.secondary).lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Button("Change") { setup.go(to: item.step) }
+            Button(item.tone == .on ? "Change" : "Set Up") { setup.go(to: item.step) }
                 .buttonStyle(.link)
                 .font(JFont.caption)
-                .accessibilityLabel("Change \(item.title)")
+                .accessibilityLabel("\(item.tone == .on ? "Change" : "Set up") \(item.title)")
         }
         .padding(.horizontal, 12)
         .frame(height: 30)

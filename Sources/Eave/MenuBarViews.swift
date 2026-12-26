@@ -289,12 +289,20 @@ struct FocusMenuView: View {
                     Button(page.rawValue, systemImage: page.symbol) { show(page) }
                 }
             } label: {
-                Label("Go to", systemImage: "square.grid.2x2")
+                // Laid out like the footer rows around it.
+                HStack(spacing: JSpace.s) {
+                    Label("Go to Page", systemImage: "square.grid.2x2").font(JFont.body)
+                    Spacer(minLength: JSpace.s)
+                    Image(systemName: "chevron.right").font(JFont.caption).foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(.rect)
             }
-            .menuStyle(.borderlessButton)
-            .padding(.vertical, 6)
-            .padding(.horizontal, JSpace.s)
-            MenuFooterRow(title: "Command Bar…", symbol: "command",
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .jRow()
+            MenuFooterRow(title: "Open Command Bar…", symbol: "command",
                           shortcut: commandBar.shortcut == .disabled ? nil : commandBar.shortcut.title,
                           action: commandBar.show)
             MenuFooterRow(title: "Set Up Eave…", symbol: "sparkles", shortcut: nil,

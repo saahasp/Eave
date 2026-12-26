@@ -7,11 +7,61 @@ import SwiftUI
 struct NotchSettingsView: View {
     @Bindable var settings: NotchPreferences
     @State private var sizing: NotchModule = .focus
+    @AppStorage("settings.notch.page") private var page: Page = .basics
     private var controller: NotchController? { settings.controller }
 
+    /// Settings → Notch in five short pages instead of one long scroll.
+    enum Page: String, CaseIterable, Identifiable {
+        case basics = "Basics", behavior = "Behavior", activities = "Activities", modules = "Modules", privacy = "Privacy"
+        var id: Self { self }
+        var footer: String {
+            switch self {
+            case .basics: "Turn the notch on, choose where it appears and which modules it shows."
+            case .behavior: "How the notch responds to hovering, clicking, gestures and the keyboard, and how it looks."
+            case .activities: "What the closed notch shows on its own: timers, meetings, battery, peeks and their priority."
+            case .modules: "Options for each module you see when the notch is open."
+            case .privacy: "What the notch hides while you share your screen, in screenshots and behind Touch ID."
+            }
+        }
+    }
+
     var body: some View {
-        @Bindable var interaction = settings.interaction
         Form {
+            Section {
+                Picker("Page", selection: $page) {
+                    ForEach(Page.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+            } footer: {
+                SettingsFooter(page.footer)
+            }
+            switch page {
+            case .basics:
+                basics
+                modules
+                panelSize
+            case .behavior:
+                NotchInteractionSettings(settings: settings, controller: controller)
+            case .activities:
+                NotchActivitySettings(settings: settings, controller: controller)
+            case .modules:
+                // One section per 2.6 stream, each defined in that stream's own file (ADR 0017).
+                NotchCalendarSettings(settings: settings, controller: controller)
+                NotchFocusToolsSettings(settings: settings, controller: controller)
+                NotchShelfSettings(settings: settings, controller: controller)
+                NotchClipboardSettings(settings: settings, controller: controller)
+                NotchMediaSystemSettings(settings: settings, controller: controller)
+                NotchAgentsSettings(settings: settings, controller: controller)
+            case .privacy:
+                NotchPrivacySettings(settings: settings, controller: controller)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    @ViewBuilder private var basics: some View {
+        @Bindable var interaction = settings.interaction
             Section {
                 Toggle("Enable notch", isOn: $settings.enabled)
                 Toggle("Show on an external or unnotched display", isOn: $settings.external)
@@ -22,24 +72,11 @@ struct NotchSettingsView: View {
                         Button("Show Now") { controller.showAgain() }
                     }
                 }
+            } header: {
+                Text("Notch")
             } footer: {
                 SettingsFooter("With “Show only when an activity is running”, the closed tab appears for a running timer, a completed timer, or another live activity. The shortcut and file drags still open the notch.")
             }
-            NotchInteractionSettings(settings: settings, controller: controller)
-            NotchActivitySettings(settings: settings, controller: controller)
-            modules
-            panelSize
-            // One section per 2.6 stream, each defined in that stream's own file. Each is empty until its stream
-            // fills it in, so nothing here needs editing.
-            NotchCalendarSettings(settings: settings, controller: controller)
-            NotchFocusToolsSettings(settings: settings, controller: controller)
-            NotchShelfSettings(settings: settings, controller: controller)
-            NotchClipboardSettings(settings: settings, controller: controller)
-            NotchMediaSystemSettings(settings: settings, controller: controller)
-            NotchAgentsSettings(settings: settings, controller: controller)
-            NotchPrivacySettings(settings: settings, controller: controller)
-        }
-        .formStyle(.grouped)
     }
 
     /// Visibility, order, the landing module and each module's size in one list.
@@ -69,7 +106,7 @@ struct NotchSettingsView: View {
         } header: {
             Text("Modules")
         } footer: {
-            SettingsFooter("Turn modules on or off and drag or use the arrows to reorder them. The strip shows them in this order, and ⌘1 to ⌘9 follow it. Each module's own options are in its section below.")
+            SettingsFooter("Turn modules on or off and drag or use the arrows to reorder them. The strip shows them in this order, and ⌘1 to ⌘9 follow it. Each module's own options are on the Modules page above.")
         }
     }
 

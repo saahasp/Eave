@@ -436,8 +436,9 @@ public enum DueWork {
         case .day(let day):
             if day == today { return "Due today" }
             if day == today.adding(days: 1) { return "Due tomorrow" }
-            if day < today { return "Overdue since \(day.localized)" }
-            return "Due \(day.localized)"
+            if day == today.adding(days: -1) { return "Overdue since yesterday" }
+            if day < today { return "Overdue since \(day.short(relativeTo: today))" }
+            return "Due \(day.short(relativeTo: today))"
         case .instant(let date):
             let minutes = Int((date.timeIntervalSince(now) / 60).rounded(.down))
             if date < now {

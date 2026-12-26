@@ -368,8 +368,12 @@ private struct CourseRow: View {
         let course = summary.course
         LabeledContent {
             HStack(spacing: JSpace.s) {
+                // The prompt shows the course code; the row's label already names the course.
                 TextField("Display name", text: $name, prompt: Text(CourseDisplay.label(for: course.code)))
-                    .frame(maxWidth: 180)
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 200)
+                    .help("A name to show instead of the course code. Leave it empty to use the code.")
                     .focused($editing)
                     .onSubmit(save)
                     .onChange(of: editing) { _, focused in if !focused { save() } }

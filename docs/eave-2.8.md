@@ -13,3 +13,12 @@ Released December 2026. Design: [ADR 0031](adr/0031-sign-in-once-to-view-and-edi
 
 - No new Google permissions beyond the ones already listed on Eave's consent screen. You can untick the editing permissions on Google's screen and Eave stays view-only.
 - Until Google verifies Eave, choose **Advanced → Go to Eave** on Google's warning screen.
+
+## 2.8.1
+
+- **Sign-in recovery.** While Eave waits for your browser, **Try Again** opens a fresh Google sign-in right away, for when Google shows an error page or the tab was closed. Eave also comes back to the front once Google sends you back.
+- **A real page after signing in.** The browser now shows a clear "You're all set" page (or "Sign-in cancelled") in light or dark mode instead of plain text. The page has no scripts and shows nothing from the sign-in.
+- **Settings → Notch** is split into five short pages: Basics, Behavior, Activities, Modules and Privacy.
+- **Accounts** no longer repeats the Google sign-in card once you're connected with editing on. Disconnecting both Google Tasks and Calendar also removes edit access. Canvas course names get a proper field.
+- **Clearer wording** throughout: "View only" instead of "Read only", "Add new tasks to" on the Tasks page, "Overdue since yesterday", dates without the year when it's this year, no account email under every event when you have one account, friendlier command bar hints, and a plainer Agents empty state.
+- **Notch focus presets** fit on one row ("5m · 15m · 25m · 30m · 50m · 1h") and the start button says **Start**.

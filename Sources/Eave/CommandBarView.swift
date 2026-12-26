@@ -528,14 +528,14 @@ struct CommandBarView: View {
                 .compactMap { $0 }.joined(separator: " · ")
         case .command(let command):
             switch command {
-            case .focus: "\(model.state.settings.focusMinutes) min · Focus Timers"
-            case .pomodoro: "\(model.state.settings.pomodoroMinutes) min per focus interval"
+            case .focus: "Start a \(model.state.settings.focusMinutes)-minute focus session"
+            case .pomodoro: "\(model.state.settings.pomodoroMinutes)-minute focus rounds with breaks"
             case .timer: model.state.timer.headline
             case .extend: model.focusEndDate.map { "\(model.state.timer.interval.title) ends at \($0.formatted(date: .omitted, time: .shortened))" }
                 ?? model.state.timer.headline
-            case .task: "Choose a Google Tasks list"
-            case .reminder: "Choose an Apple Reminders list"
-            case .countdown: "Save a local deadline"
+            case .task: "Add it to one of your Google Tasks lists"
+            case .reminder: "Add it to one of your Reminders lists"
+            case .countdown: "Count down to a date"
             case .next: "Time, location, and meeting details"
             case .nextClass: "Find course codes, lectures, or recitations"
             case .agenda: "Events from enabled calendars"

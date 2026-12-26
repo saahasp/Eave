@@ -326,18 +326,22 @@ struct NotchFocusModule: View {
                     .buttonStyle(NotchPillButtonStyle(prominent: true, tint: JColor.overdue))
                 }
             } else if model.hasRestoredLocalState {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), spacing: 4)], alignment: .leading, spacing: 4) {
+                // Narrow enough that six presets fit on one row.
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 54), spacing: 4)], alignment: .leading, spacing: 4) {
                     ForEach(model.state.settings.presets, id: \.self) { preset in
                         Button { begin(preset * 60) } label: {
-                            Text("\(preset) min").monospacedDigit().frame(maxWidth: .infinity)
+                            Text(preset >= 60 && preset % 60 == 0 ? "\(preset / 60)h" : "\(preset)m")
+                                .monospacedDigit().lineLimit(1).frame(maxWidth: .infinity)
                         }
                         .buttonStyle(NotchPillButtonStyle())
+                        .accessibilityLabel("\(preset) minutes")
+                        .help("Start a \(preset)-minute timer")
                     }
                 }
                 durationSlider
                 HStack(spacing: 6) {
                     // The slider shows the length, so the buttons stay short enough to sit beside the readout.
-                    Button("Focus") { startFocus(minutes: focusLength) }
+                    Button("Start") { startFocus(minutes: focusLength) }
                         .buttonStyle(NotchPillButtonStyle(prominent: true, tint: JColor.focus))
                         .disabled(!active && !model.canStartFocus)
                         .accessibilityLabel("Start focus, \(focusLength) minutes")

@@ -126,3 +126,16 @@ func oneReadOnlyScopeAndStrictCallback(source: GoogleSource) throws {
         #expect(FileManager.default.fileExists(atPath: base.appending(path: "JARVIS").path(percentEncoded: false)))
     }
 }
+
+@Test func callbackPageMatchesTheResultAndNeverEchoesTheRequest() throws {
+    let base = "http://127.0.0.1:12345/oauth/callback"
+    let received = CallbackPage(URL(string: "\(base)?code=secret-code-fixture&state=state-fixture"))
+    #expect(received == .received)
+    #expect(received.html.contains("You’re all set"))
+    #expect(!received.html.contains("secret-code-fixture") && !received.html.contains("state-fixture"))
+    #expect(!received.html.contains("<script") && !received.html.contains("http"))
+    #expect(CallbackPage(URL(string: "\(base)?error=access_denied&state=s")) == .declined)
+    #expect(CallbackPage(URL(string: "\(base)?error=admin_policy_enforced&state=s")) == .problem)
+    #expect(CallbackPage(URL(string: "\(base)?state=s")) == .invalid)
+    #expect(CallbackPage(nil) == .invalid)
+}

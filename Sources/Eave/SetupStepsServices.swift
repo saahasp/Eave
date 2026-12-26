@@ -282,7 +282,12 @@ struct SetupAccountsStep: View {
                              title: google.allConnected ? "Google is connected" : "Connect Tasks and Calendar",
                              detail: oneClickDetail) {
                         if google.signIn.isInProgress {
-                            Button("Cancel", action: google.cancelAuthorization)
+                            HStack(spacing: JSpace.s) {
+                                if google.signIn == .waitingForBrowser {
+                                    Button("Try Again", action: google.restartConnectAll)
+                                }
+                                Button("Cancel", action: google.cancelAuthorization)
+                            }
                         } else if !google.allConnected {
                             Button("Continue with Google") {
                                 google.dismissSignInResult()
@@ -365,7 +370,7 @@ struct SetupAccountsStep: View {
 
     private var oneClickDetail: String? {
         switch google.signIn {
-        case .waitingForBrowser: return "Finish signing in in your browser."
+        case .waitingForBrowser: return "Finish signing in in your browser. If Google shows an error, choose Try Again."
         case .finishing: return "Syncing Tasks and Calendar…"
         case .failed(let failure): return failure.message
         case .connected(_, let missing) where !missing.isEmpty && !google.allConnected:

@@ -110,6 +110,15 @@ enum RenderGallery {
             let google = GoogleConnections(previewSnapshots: fixtures.googleSnapshots, connection: fixtures.googleConnection,
                                            email: "student@example.edu", collections: collections)
             let writes = GoogleWrites(preview: collections)
+            let releaseCollections = CollectionSettings(namespace: UUID(uuidString: "6A11E2A0-0000-4000-8000-0000000000FE"))
+            let releaseGoogle = GoogleConnections(previewSnapshots: fixtures.googleSnapshots, connection: fixtures.googleConnection,
+                                                  email: "student@example.edu", collections: releaseCollections,
+                                                  bundledClient: .validated(id: "gallery-example.apps.googleusercontent.com",
+                                                                            secret: "gallery-example"))
+            let releaseWrites = GoogleWrites(preview: releaseCollections, editingAs: "student@example.edu", editable: [
+                .tasks: (fixtures.googleSnapshots[.tasks]?.taskLists ?? []).map(\.id),
+                .calendar: ["gallery-calendar-personal"],
+            ])
             let reminders = AppleReminders(collections: collections)
             let canvas = CanvasConnection(previewSnapshot: fixtures.canvasSnapshot, connection: fixtures.canvasConnection)
             for model in [idle, running] {
@@ -445,6 +454,11 @@ enum RenderGallery {
                     AnyView(EaveSettingsView(model: idle, google: google, writes: writes, reminders: reminders,
                                                canvas: canvas, notch: notch, commandBar: commandBar, nudges: nudges))
                 }),
+                Surface(name: "settings-notifications", width: 605, height: 1300, defaults: standard,
+                        interact: { await RenderGallery.selectTab(2, titled: "Notifications", in: $0) }, content: {
+                    AnyView(EaveSettingsView(model: idle, google: google, writes: writes, reminders: reminders,
+                                               canvas: canvas, notch: notch, commandBar: commandBar, nudges: nudges))
+                }),
                 Surface(name: "settings-accounts", width: 605, height: 900, defaults: standard,
                         interact: { await RenderGallery.selectTab(3, titled: "Accounts", in: $0) }, content: {
                     AnyView(EaveSettingsView(model: idle, google: google, writes: writes, reminders: reminders,
@@ -453,6 +467,17 @@ enum RenderGallery {
                 Surface(name: "settings-lists", width: 605, height: 760, defaults: standard,
                         interact: { await RenderGallery.selectTab(4, titled: "Lists", in: $0) }, content: {
                     AnyView(EaveSettingsView(model: idle, google: google, writes: writes, reminders: reminders,
+                                               canvas: canvas, notch: notch, commandBar: commandBar, nudges: nudges))
+                }),
+                // As the release DMG shows them: Eave's own Google client, signed in with editing on.
+                Surface(name: "settings-accounts-release", width: 605, height: 900, defaults: standard,
+                        interact: { await RenderGallery.selectTab(3, titled: "Accounts", in: $0) }, content: {
+                    AnyView(EaveSettingsView(model: idle, google: releaseGoogle, writes: releaseWrites, reminders: reminders,
+                                               canvas: canvas, notch: notch, commandBar: commandBar, nudges: nudges))
+                }),
+                Surface(name: "settings-lists-release", width: 605, height: 760, defaults: standard,
+                        interact: { await RenderGallery.selectTab(4, titled: "Lists", in: $0) }, content: {
+                    AnyView(EaveSettingsView(model: idle, google: releaseGoogle, writes: releaseWrites, reminders: reminders,
                                                canvas: canvas, notch: notch, commandBar: commandBar, nudges: nudges))
                 }),
             ] + notchPlatform + Self.setupSurfaces(SetupServices(model: idle, google: google, writes: writes,

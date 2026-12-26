@@ -29,6 +29,16 @@ public struct GoogleDay: Codable, Comparable, Hashable, Sendable {
         return (try? Date(rawValue, strategy: Date.ISO8601FormatStyle().year().month().day()))?
             .formatted(style) ?? rawValue
     }
+
+    /// "Mon, Oct 12", with the year only when it isn't the same as `reference`'s.
+    public func short(relativeTo reference: GoogleDay) -> String {
+        guard rawValue.prefix(4) == reference.rawValue.prefix(4) else { return localized }
+        let utc = TimeZone(secondsFromGMT: 0)!
+        var style = Date.FormatStyle(date: .omitted, time: .omitted).weekday(.abbreviated).month(.abbreviated).day()
+        style.timeZone = utc
+        return (try? Date(rawValue, strategy: Date.ISO8601FormatStyle().year().month().day()))?
+            .formatted(style) ?? rawValue
+    }
 }
 
 public enum NotchTaskDueChoice: String, CaseIterable, Hashable, Sendable {
@@ -172,7 +182,9 @@ public struct GoogleSnapshot: Codable, Sendable {
         public var displayAccountName: String?
         public var displayKey: [String] { [displayAccount?.uuidString ?? "legacy", id] }
 
-        public func displayed(account: UUID?, name: String) -> Self {
+        /// Tags the calendar with its account. `name` is nil when only one account is shown, so rows don't
+        /// repeat the same email under every event.
+        public func displayed(account: UUID?, name: String?) -> Self {
             var copy = self
             copy.displayAccount = account
             copy.displayAccountName = name

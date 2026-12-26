@@ -15,7 +15,11 @@ struct GoogleSettingsSection: View {
     var body: some View {
         Section {
             if google.canConnectWithOneClick {
-                oneClickRow
+                // Once Google is connected with editing on, the source rows say everything; the sign-in row
+                // only returns while signing in or when there's something to do.
+                if !google.allConnected || !editing || google.signIn.isInProgress || writes.adopting || signInFailed {
+                    oneClickRow
+                }
             } else if !google.hasClient {
                 LabeledContent {
                     configurationButton.buttonStyle(.borderedProminent)
@@ -58,7 +62,12 @@ struct GoogleSettingsSection: View {
         .alert("Disconnect Google?", isPresented: Binding(
             get: { disconnecting != nil }, set: { if !$0 { disconnecting = nil } }
         ), presenting: disconnecting) { source in
-            Button("Disconnect", role: .destructive) { google.disconnect(source) }
+            Button("Disconnect", role: .destructive) {
+                google.disconnect(source)
+                // With neither source left, the shared edit grant goes too (ADR 0031).
+                let other = source == .tasks ? GoogleSource.calendar : .tasks
+                if writes.editsByDefault && !google.status(other).connected { writes.disconnect() }
+            }
             Button("Cancel", role: .cancel) {}
         } message: { source in
             Text("Eave will remove its local \(source.title) connection and cached items.")
@@ -115,7 +124,7 @@ struct GoogleSettingsSection: View {
             Label(message, systemImage: "info.circle").font(JFont.caption).foregroundStyle(.secondary)
         }
         if source == .calendar && status.connected {
-            Toggle("Show this account", isOn: Binding(get: { !google.hidden }, set: { google.hidden = !$0 }))
+            Toggle("Show these calendars in Eave", isOn: Binding(get: { !google.hidden }, set: { google.hidden = !$0 }))
         }
     }
 
@@ -140,7 +149,13 @@ struct GoogleSettingsSection: View {
     @ViewBuilder private var oneClickRow: some View {
         LabeledContent {
             if google.signIn.isInProgress || writes.adopting {
-                Button("Cancel", action: google.cancelAuthorization).disabled(!google.signIn.isInProgress)
+                HStack {
+                    if google.signIn == .waitingForBrowser {
+                        Button("Try Again", action: google.restartConnectAll)
+                            .help("Opens a fresh Google sign-in in your browser")
+                    }
+                    Button("Cancel", action: google.cancelAuthorization).disabled(!google.signIn.isInProgress)
+                }
             } else if !google.allConnected || !editing {
                 Button {
                     google.connectAll()
@@ -163,12 +178,17 @@ struct GoogleSettingsSection: View {
         .accessibilityElement(children: .contain)
     }
 
+    private var signInFailed: Bool {
+        if case .failed = google.signIn { return true }
+        return false
+    }
+
     /// Whether the one-click sign-in's edit access is in place.
     private var editing: Bool { writes.editsByDefault && writes.subject != nil && !writes.requiresConsent }
 
     private var oneClickDetail: String {
         switch google.signIn {
-        case .waitingForBrowser: return "Finish signing in in your browser."
+        case .waitingForBrowser: return "Finish signing in in your browser. If Google shows an error, choose Try Again."
         case .finishing: return "Syncing Tasks and Calendar…"
         case .failed(let failure): return failure.message
         case .connected(_, let missing) where !missing.isEmpty:
@@ -418,7 +438,7 @@ struct CalendarEventRow: View {
                         edit(.init(source: .calendar, collection: collection.id, baseline: event.version, zone: zone, collectionTitle: collection.title))
                     }
                 } else {
-                    Text("Read-only event").font(.caption).foregroundStyle(.secondary)
+                    Text("View-only event").font(.caption).foregroundStyle(.secondary)
                 }
             }
             .padding(.vertical, 5)
@@ -691,7 +711,7 @@ struct TaskWorkspace: View {
                     .buttonStyle(.borderless).accessibilityLabel("Clear search").help("Clear search")
             }
             if scope == .inbox, let inbox {
-                Picker("Inbox list", selection: Binding(get: { inbox.id }, set: { preferredInbox = $0 })) {
+                Picker("Add new tasks to", selection: Binding(get: { inbox.id }, set: { preferredInbox = $0 })) {
                     ForEach(lists) { Text($0.displayTitle).tag($0.id) }
                 }.fixedSize()
             }
@@ -897,7 +917,9 @@ struct TaskWorkspace: View {
         ForEach(rows) { task in
             WorkspaceTaskRow(task: task, today: today, pending: pending[task.id], writes: writes,
                              focusTask: focusTask, planTask: planTask, selected: selection == task.id,
-                             listFocused: listFocused, command: command, edit: edit)
+                             listFocused: listFocused, command: command,
+                             // The banner already says so when nothing here can be edited.
+                             marksViewOnly: selectedLists.contains { writes.canEditTasks($0) }, edit: edit)
                 .id(task.id)
                 .transition(.jRowExit)
         }
@@ -992,6 +1014,8 @@ struct WorkspaceTaskRow: View {
     var selected = false
     var listFocused = false
     var command: TaskKeyCommand? = nil
+    /// Shows a lock on rows that can't be edited, when other rows nearby can.
+    var marksViewOnly = true
     let edit: (GoogleEditRequest) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var submitting = false
@@ -1062,9 +1086,9 @@ struct WorkspaceTaskRow: View {
                             .font(JFont.caption)
                             .foregroundStyle(overdue ? JColor.overdue : .secondary)
                     }
-                    if !compact && !editable {
+                    if !compact && !editable && marksViewOnly {
                         Image(systemName: "lock").font(JFont.caption).foregroundStyle(.secondary)
-                            .help("Read only").accessibilityLabel("Read only")
+                            .help("View only").accessibilityLabel("View only")
                     }
                     if let indicator { PendingWriteLabel(indicator: indicator) }
                 }
