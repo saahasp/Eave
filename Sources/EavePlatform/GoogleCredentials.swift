@@ -63,14 +63,24 @@ public actor GoogleCredentials {
         public var selection: GoogleWriteSelection?
         public let client: DesktopClient
         public var refreshToken: String
+        /// The scopes the token carries when it came from the one-click sign-in, which also reads (ADR 0031).
+        /// Nil for a grant from the separate edit consent, which carries exactly `GoogleSource.testWriteScopes`.
+        public var scopes: [String]?
 
         public init(subject: String, email: String, client: DesktopClient, refreshToken: String,
-                    selection: GoogleWriteSelection? = nil) {
+                    selection: GoogleWriteSelection? = nil, scopes: [String]? = nil) {
             self.selection = selection
             self.subject = subject
             self.email = email
             self.client = client
             self.refreshToken = refreshToken
+            self.scopes = scopes
+        }
+
+        /// The scopes a refresh must return.
+        public var refreshScopes: [String] {
+            guard let scopes, !scopes.isEmpty else { return GoogleSource.testWriteScopes }
+            return scopes
         }
     }
 
@@ -132,7 +142,7 @@ public actor GoogleCredentials {
         try keychain.remove(account: account("desktop-client"))
     }
 
-    /// The client new consents use: an imported client overrides the bundled one (ADR 0028).
+    /// The client new consents use: the bundled client, else an imported one (ADR 0031).
     public func activeClient(bundled: DesktopClient?) throws -> GoogleClientChoice? {
         GoogleClientChoice.resolve(imported: try client(), bundled: bundled)
     }
@@ -144,6 +154,11 @@ public actor GoogleCredentials {
         for source in GoogleSource.allCases { grants[source] = try grant(for: source) }
         for (source, grant) in GoogleCombinedConsent.rotating(grants, from: old, to: new) {
             try save(grant, for: source)
+        }
+        // The one-click edit grant shares the same token (ADR 0031). Only the main account has one.
+        if namespace == nil, !new.isEmpty, old != new, var edit = try writeGrant(), edit.refreshToken == old {
+            edit.refreshToken = new
+            try saveWriteGrant(edit)
         }
     }
 

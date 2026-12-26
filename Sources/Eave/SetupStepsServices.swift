@@ -295,6 +295,7 @@ struct SetupAccountsStep: View {
                 }
                 googleRow(.tasks)
                 googleRow(.calendar)
+                if !google.hasBundledClient {
                 SetupRow(symbol: "key.fill", tint: .gray, title: clientTitle,
                          detail: google.importMessage ?? (google.hasClient ? nil : "A five-minute guide shows how to make one.")) {
                     HStack(spacing: JSpace.s) {
@@ -306,6 +307,7 @@ struct SetupAccountsStep: View {
                         }
                         .disabled(!google.ready || google.importing || google.isAuthorizing || services.writes.authorizing)
                     }
+                }
                 }
             }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { google.importClient($0) }
@@ -328,7 +330,7 @@ struct SetupAccountsStep: View {
                     }
                 }
             }
-            SetupGroup(title: "Apple Reminders", footer: "Through macOS, with no sign-in. Choose lists in Settings → Collections.") {
+            SetupGroup(title: "Apple Reminders", footer: "Through macOS, with no sign-in. Choose lists in Settings → Lists.") {
                 SetupRow(symbol: "list.bullet.circle.fill", tint: JColor.reminders, title: "Reminders",
                          detail: reminders.message) {
                     HStack(spacing: JSpace.s) {
@@ -353,14 +355,12 @@ struct SetupAccountsStep: View {
 
     private var googleFooter: String {
         google.hasBundledClient
-            ? "One sign-in in your browser connects both, read-only. Your sign-in stays in this Mac’s Keychain. If you made your own Google sign-in key, choose Use Your Own."
+            ? "One sign-in in your browser connects both, so Eave can show your tasks and events and check off or edit them. Your sign-in stays in this Mac’s Keychain."
             : "This copy of Eave was built without Google sign-in. The guide shows how to make your own free sign-in key with your Google account; then choose the file it gives you. Your sign-in stays in this Mac’s Keychain."
     }
 
     private var clientTitle: String {
-        if google.hasImportedClient { return "Your own sign-in key" }
-        if google.hasBundledClient { return "Eave’s Google sign-in" }
-        return "Add your sign-in key"
+        google.hasImportedClient ? "Your own sign-in key" : "Add your sign-in key"
     }
 
     private var oneClickDetail: String? {

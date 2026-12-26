@@ -140,6 +140,10 @@ struct ProductivityApp: App {
             nudges.schedule()
         }
         writes.didWrite = { [google] in google.refreshAfterWrite($0) }
+        google.didGrantEdits = { [writes] client, outcome in
+            await writes.adopt(client: client, refreshToken: outcome.refreshToken, accessToken: outcome.accessToken,
+                               expiresIn: outcome.expiresIn, granted: outcome.granted)
+        }
         model.taskConnection = { [google] in google.status(.tasks).connection }
         canvas.didReceiveDocument = { [model, canvas] connection, uids in
             model.pruneCanvasDone(connection: connection, keeping: uids)

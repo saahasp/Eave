@@ -46,17 +46,19 @@
   <p>Eave is a free, open-source (MIT) productivity app for macOS, made by an independent developer. Its source code is public on <a href="https://github.com/saahasp/Eave">GitHub</a>, so you can check everything described here.</p>
 
   <h2>Google Tasks and Google Calendar</h2>
-  <p>If you choose <strong>Continue with Google</strong> (or connect with your own Google OAuth client), Eave asks Google for read-only access:</p>
+  <p>If you choose <strong>Continue with Google</strong>, Eave asks Google for these permissions in one sign-in. Google’s consent screen lets you leave the editing ones unchecked, and Eave then only shows your data.</p>
   <table>
-    <thead><tr><th scope="col">Permission</th><th scope="col">What Eave reads</th></tr></thead>
+    <thead><tr><th scope="col">Permission</th><th scope="col">What Eave does with it</th></tr></thead>
     <tbody>
       <tr><td><code>tasks.readonly</code></td><td>Your task lists and their tasks: title, notes, due date, status, completion time, subtask order and whether a task was assigned from Docs or Chat.</td></tr>
       <tr><td><code>calendar.calendarlist.readonly</code></td><td>The calendars in your list: name, color, time zone, your access level and which one is primary.</td></tr>
       <tr><td><code>calendar.events.readonly</code></td><td>Events in those calendars: title, time, location, recurrence, meeting links, whether it shows as busy, and your own response. Eave doesn’t request event descriptions or other guests’ details.</td></tr>
+      <tr><td><code>tasks</code></td><td>Checks off, adds, edits, moves and deletes tasks when you do so in Eave.</td></tr>
+      <tr><td><code>calendar.events.owned</code></td><td>Adds and edits events when you do so in Eave, only in calendars you own.</td></tr>
+      <tr><td><code>openid</code>, <code>email</code></td><td>Your Google account’s ID and email address, kept in your Keychain so edits always go to the account you signed in with.</td></tr>
     </tbody>
   </table>
-  <p>You can turn individual task lists and calendars off in Settings → Collections, and Eave then stops fetching their contents.</p>
-  <p><strong>Optional edits.</strong> Changing Google tasks or events is off by default. If you turn it on, Eave asks for a separate Google consent that also includes your Google account’s email address and ID (to make sure edits go to the same account), and it only changes items in the lists and calendars you approve one by one.</p>
+  <p>Eave changes Google only when you check off, add or edit something in Eave. In Settings → Lists you can make any list or calendar <strong>View Only</strong>, so Eave never changes it, or <strong>Hidden</strong>, so Eave stops fetching its contents.</p>
 
   <h2>Where your data goes</h2>
   <ul>

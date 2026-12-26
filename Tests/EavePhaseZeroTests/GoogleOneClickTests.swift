@@ -12,6 +12,9 @@ private let bundledClient = GoogleCredentials.DesktopClient.validated(
 private let tasksScope = "https://www.googleapis.com/auth/tasks.readonly"
 private let calendarListScope = "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
 private let calendarEventsScope = "https://www.googleapis.com/auth/calendar.events.readonly"
+private let fullTasksScope = "https://www.googleapis.com/auth/tasks"
+private let ownedEventsScope = "https://www.googleapis.com/auth/calendar.events.owned"
+private let emailScope = "https://www.googleapis.com/auth/userinfo.email"
 
 private func query(_ url: URL, _ name: String) -> String? {
     URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == name }?.value
@@ -76,10 +79,11 @@ private func approvingBrowser(port: UInt16 = 49152, error: String? = nil,
 struct GoogleOneClickTests {
     // MARK: Client selection
 
-    @Test func importedClientOverridesBundledWhichOverridesNothing() throws {
+    @Test func bundledClientOverridesImportedWhichOverridesNothing() throws {
+        // A release build always signs in with Eave's own client (ADR 0031).
         let both = try #require(GoogleClientChoice.resolve(imported: importedClient, bundled: bundledClient))
-        #expect(both.origin == .imported)
-        #expect(both.client.id == importedClient.id)
+        #expect(both.origin == .bundled)
+        #expect(both.client.id == bundledClient.id)
         let bundledOnly = try #require(GoogleClientChoice.resolve(imported: nil, bundled: bundledClient))
         #expect(bundledOnly.origin == .bundled)
         #expect(bundledOnly.client.secret == bundledClient.secret)
@@ -138,13 +142,50 @@ struct GoogleOneClickTests {
 
     // MARK: Combined consent
 
-    @Test func combinedScopesAreTheSourcesReadScopesOnce() {
-        #expect(GoogleCombinedConsent.scopes == [tasksScope, calendarListScope, calendarEventsScope])
-        #expect(Set(GoogleCombinedConsent.scopes)
-                == Set(GoogleSource.tasks.productReadScopes + GoogleSource.calendar.productReadScopes))
-        // Least privilege: no write, identity or full-calendar scope.
-        #expect(!GoogleCombinedConsent.scopes.contains { $0.hasSuffix("/tasks") || $0.hasSuffix("/calendar") })
-        #expect(!GoogleCombinedConsent.scopes.contains("openid"))
+    @Test func combinedScopesAreTheReadScopesThenTheEditScopesOnce() {
+        #expect(GoogleCombinedConsent.readScopes == [tasksScope, calendarListScope, calendarEventsScope])
+        #expect(GoogleCombinedConsent.scopes == [tasksScope, calendarListScope, calendarEventsScope,
+                                                 "openid", emailScope, fullTasksScope, ownedEventsScope])
+        #expect(Set(GoogleCombinedConsent.scopes) == Set(GoogleCombinedConsent.readScopes + GoogleSource.testWriteScopes))
+        #expect(GoogleCombinedConsent.scopes.count == Set(GoogleCombinedConsent.scopes).count)
+        // Least privilege: never full Calendar access, which would reach calendars the person doesn't own.
+        #expect(!GoogleCombinedConsent.scopes.contains { $0.hasSuffix("/calendar") || $0.hasSuffix("/calendar.events") })
+    }
+
+    @Test func editsNeedEveryEditScope() {
+        #expect(GoogleCombinedConsent.editsGranted(Set(GoogleCombinedConsent.scopes)))
+        #expect(!GoogleCombinedConsent.editsGranted(Set(GoogleCombinedConsent.readScopes)))
+        #expect(!GoogleCombinedConsent.editsGranted(Set(GoogleCombinedConsent.scopes).subtracting(["openid"])))
+        #expect(!GoogleCombinedConsent.editsGranted(Set(GoogleCombinedConsent.scopes).subtracting([ownedEventsScope])))
+    }
+
+    @Test func fullTasksAccessAlsoConnectsTasks() {
+        #expect(GoogleCombinedConsent.connectedSources(granted: [fullTasksScope]) == [.tasks])
+        #expect(GoogleCombinedConsent.connectedSources(granted: [ownedEventsScope, calendarListScope]).isEmpty)
+        #expect(GoogleCombinedConsent.connectedSources(granted: Set(GoogleCombinedConsent.scopes)) == [.tasks, .calendar])
+    }
+
+    @Test func fullSignInGrantsEditing() async throws {
+        let all = GoogleCombinedConsent.scopes.joined(separator: " ")
+        let endpoint = TokenEndpoint(exchangeScope: all)
+        let outcome = try await GoogleOneClickSignIn(authorize: approvingBrowser(), transport: endpoint.send)
+            .run(client: bundledClient)
+        #expect(outcome.sources == [.tasks, .calendar])
+        #expect(outcome.editsGranted)
+        #expect(outcome.grants(client: bundledClient)[.tasks]?.scopes == GoogleCombinedConsent.scopes.sorted())
+    }
+
+    @Test func editGrantRefreshesWithItsRecordedScopes() throws {
+        let legacy = GoogleCredentials.WriteGrant(subject: "subject-fixture", email: "person@example.com",
+                                                  client: bundledClient, refreshToken: "refresh-fixture")
+        let decoded = try JSONDecoder().decode(GoogleCredentials.WriteGrant.self, from: JSONEncoder().encode(legacy))
+        #expect(decoded.scopes == nil)
+        #expect(decoded.refreshScopes == GoogleSource.testWriteScopes)
+        let shared = GoogleCredentials.WriteGrant(subject: "subject-fixture", email: "person@example.com",
+                                                  client: bundledClient, refreshToken: "refresh-fixture",
+                                                  scopes: GoogleCombinedConsent.scopes.sorted())
+        let round = try JSONDecoder().decode(GoogleCredentials.WriteGrant.self, from: JSONEncoder().encode(shared))
+        #expect(round.refreshScopes == GoogleCombinedConsent.scopes.sorted())
     }
 
     @Test func oneSignInConnectsBothSourcesWithOneBrowserConsent() async throws {
@@ -162,7 +203,9 @@ struct GoogleOneClickTests {
         #expect(query(browser, "access_type") == "offline")
 
         #expect(outcome.sources == [.tasks, .calendar])
-        #expect(outcome.granted == Set(GoogleCombinedConsent.scopes))
+        // Granular consent: the person allowed viewing only.
+        #expect(outcome.granted == Set(GoogleCombinedConsent.readScopes))
+        #expect(!outcome.editsGranted)
         #expect(outcome.accessToken == "verified-access")
         #expect(outcome.refreshToken == "refresh-fixture")
         let requests = endpoint.requests
@@ -183,7 +226,7 @@ struct GoogleOneClickTests {
         #expect(tasks.refreshToken == calendar.refreshToken)
         #expect(tasks.client.id == bundledClient.id && calendar.client.id == bundledClient.id)
         #expect(Set([tasks.connection, calendar.connection]) == Set(ids))
-        #expect(tasks.scopes == GoogleCombinedConsent.scopes.sorted())
+        #expect(tasks.scopes == GoogleCombinedConsent.readScopes.sorted())
         #expect(tasks.subject == nil && tasks.email == nil)
     }
 

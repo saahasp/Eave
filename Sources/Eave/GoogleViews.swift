@@ -31,13 +31,11 @@ struct GoogleSettingsSection: View {
             ForEach(GoogleSource.allCases, id: \.self) { source in
                 sourceRow(source)
             }
-            if google.hasClient {
+            // A release build signs in only with Eave's own client (ADR 0031). Builds without one, such as most
+            // source builds, keep the import flow and its advanced options.
+            if google.hasClient && !google.hasBundledClient {
                 DisclosureGroup("Advanced", isExpanded: $advanced) {
                     configurationButton
-                    if google.hasImportedClient && google.hasBundledClient {
-                        Button("Use Eave’s Google Sign-In Again") { google.removeImportedClient() }
-                            .disabled(!google.ready || google.importing || google.isAuthorizing || writes.authorizing)
-                    }
                     ForEach(GoogleSource.allCases.filter { google.status($0).connected && !google.status($0).requiresConsent }, id: \.self) { source in
                         LabeledContent {
                             Button("Reconnect \(source.title)…") { google.connect(source) }
@@ -48,16 +46,14 @@ struct GoogleSettingsSection: View {
                             }
                         }
                     }
-                    Text(google.hasBundledClient
-                         ? "Use your own Desktop OAuth client from Google Cloud instead of Eave’s. It applies to new sign-ins, and each existing connection keeps its client until you reconnect."
-                         : "Import the new Desktop client before reconnecting. Each existing connection keeps its current client until the new grant is verified.")
+                    Text("Import the new Desktop client before reconnecting. Each existing connection keeps its current client until the new grant is verified.")
                         .font(JFont.caption).foregroundStyle(.secondary)
                 }
             }
         } header: {
             Text("Google")
         } footer: {
-            SettingsFooter("Google Tasks and Google Calendar own your records. Eave talks to Google directly from this Mac, keeps sign-in tokens in Keychain and changes items only in collections you approve.")
+            SettingsFooter("Google Tasks and Google Calendar keep your records. Eave talks to Google directly from this Mac and keeps your sign-in in Keychain. Choose what Eave does with each list in Settings → Lists.")
         }
         .alert("Disconnect Google?", isPresented: Binding(
             get: { disconnecting != nil }, set: { if !$0 { disconnecting = nil } }
@@ -77,14 +73,16 @@ struct GoogleSettingsSection: View {
             Text("Additional Calendar accounts")
         } footer: {
             SettingsFooter(google.hasBundledClient
-                           ? "Read-only calendars from other Google accounts, such as school or work, shown alongside your own."
+                           ? "View calendars from other Google accounts, such as school or work, alongside your own. Eave doesn’t edit them."
                            : "Read-only calendars from other Google accounts, such as school or work, shown alongside your own. Each account uses its own Google setup file.")
         }
         .sheet(isPresented: $showAddAccount) {
             VStack(alignment: .leading, spacing: JSpace.l) {
                 Text("Add Google Calendar Account").font(JFont.title)
-                Text("Connect another account to see its calendars alongside your personal schedule. Eave requests read-only Calendar access.")
-                Link("Google setup and account requirements", destination: URL(string: "https://support.google.com/cloud/answer/15544987")!)
+                Text("Connect another account to see its calendars alongside your personal schedule. Eave asks only to view that account’s calendars.")
+                if !google.hasBundledClient {
+                    Link("Google setup and account requirements", destination: URL(string: "https://support.google.com/cloud/answer/15544987")!)
+                }
                 HStack {
                     Spacer()
                     Button("Cancel") { showAddAccount = false }.keyboardShortcut(.cancelAction)
@@ -141,25 +139,32 @@ struct GoogleSettingsSection: View {
     /// The single prominent sign-in for Tasks and Calendar together (ADR 0028).
     @ViewBuilder private var oneClickRow: some View {
         LabeledContent {
-            if google.signIn.isInProgress {
-                Button("Cancel", action: google.cancelAuthorization)
-            } else if !google.allConnected {
+            if google.signIn.isInProgress || writes.adopting {
+                Button("Cancel", action: google.cancelAuthorization).disabled(!google.signIn.isInProgress)
+            } else if !google.allConnected || !editing {
                 Button {
                     google.connectAll()
                 } label: {
-                    Label("Continue with Google", systemImage: "person.crop.circle.badge.checkmark")
+                    Label(google.allConnected ? "Turn On Editing" : "Continue with Google",
+                          systemImage: "person.crop.circle.badge.checkmark")
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(!google.canStartConnectAll || writes.authorizing)
-                .help("Sign in once in your browser to connect Google Tasks and Google Calendar")
+                .help("Sign in once in your browser so Eave can show and edit your Google Tasks and Calendar")
             }
         } label: {
             Label(google.allConnected ? "Google is connected" : "Connect Tasks and Calendar",
                   systemImage: google.allConnected ? "checkmark.circle" : "person.crop.circle")
+            if google.allConnected, let email = writes.email, editing {
+                Text(email)
+            }
             Text(oneClickDetail)
         }
         .accessibilityElement(children: .contain)
     }
+
+    /// Whether the one-click sign-in's edit access is in place.
+    private var editing: Bool { writes.editsByDefault && writes.subject != nil && !writes.requiresConsent }
 
     private var oneClickDetail: String {
         switch google.signIn {
@@ -169,9 +174,17 @@ struct GoogleSettingsSection: View {
         case .connected(_, let missing) where !missing.isEmpty:
             let names = missing.map(\.title).joined(separator: " and ")
             return "\(names) wasn’t allowed. Choose Continue with Google again to add it."
+        case .connected(_, let missing) where missing.isEmpty && !editing && !writes.adopting:
+            return writes.message ?? "Editing wasn’t allowed, so Eave can only show your tasks and events. Choose Turn On Editing to allow it."
         case .connected, .idle:
-            if google.allConnected { return "Tasks and Calendar are synced read-only. Edits stay off until you approve a collection." }
-            return "One sign-in in your browser connects both, read-only. Tokens stay in your Keychain on this Mac."
+            if writes.adopting { return "Turning on editing…" }
+            if google.allConnected && editing {
+                return "Eave shows your tasks and events and can check off, add and change them. Make a list view only in Settings → Lists."
+            }
+            if google.allConnected {
+                return "Eave can show your tasks and events but not change them. Sign in again to check off tasks and edit events from Eave."
+            }
+            return "One sign-in in your browser connects both. Eave can then show and edit your tasks and events. Your sign-in stays in this Mac’s Keychain."
         }
     }
 }
@@ -195,7 +208,7 @@ private struct AdditionalCalendarSettings: View {
                         if account.hasClient && status.connected && summary.action != .reconnect {
                             Button("Reconnect…") { account.connect(.calendar) }.disabled(blocked || account.authorizing != nil)
                         }
-                        if account.hasClient {
+                        if account.hasClient && !account.hasBundledClient {
                             Button("Replace Setup…") { importing = true }.disabled(blocked || account.authorizing != nil)
                         }
                         if status.connected {
@@ -627,7 +640,7 @@ struct TaskWorkspace: View {
         VStack(alignment: .leading, spacing: JSpace.m) {
             if selectedLists.isEmpty {
                 TasksEmptyState(title: "No task lists to show", symbol: "checklist",
-                                detail: "Choose which Google task lists Eave reads in Settings → Collections.") {
+                                detail: "Choose which Google task lists Eave shows in Settings → Lists.") {
                     SettingsLink { Text("Open Settings") }
                 }
             } else {
@@ -635,7 +648,7 @@ struct TaskWorkspace: View {
                 if !destinations.isEmpty && scope != .completed {
                     capture(in: destinations)
                 } else if destinations.isEmpty {
-                    Label("Read only. Approve writes for this list in Settings → Collections to add and complete tasks.",
+                    Label("View only. To add and complete tasks here, choose View and Edit for this list in Settings → Lists.",
                           systemImage: "lock")
                         .font(JFont.caption).foregroundStyle(.secondary)
                 }
@@ -1145,7 +1158,7 @@ struct WorkspaceTaskRow: View {
                 }
                 if let indicator { PendingWriteLabel(indicator: indicator) }
                 else if !editable {
-                    Label("Read only. Approve writes for this list in Settings → Collections to change it.", systemImage: "lock")
+                    Label("View only. To change it, choose View and Edit for this list in Settings → Lists.", systemImage: "lock")
                         .font(JFont.secondary).foregroundStyle(.secondary)
                 }
                 if !task.item.completed, focusTask != nil || planTask != nil {

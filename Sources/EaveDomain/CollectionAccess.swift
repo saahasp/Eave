@@ -43,6 +43,9 @@ public struct CollectionAccess: Codable, Sendable {
     // Legacy records are retained for display and never confer write access.
     public var personalApprovals: Set<CollectionWriteApproval> = []
     private var activePersonalApprovals: [CollectionWriteApproval: UUID]?
+    /// Collections the person switched to view only after a one-click sign-in, which edits everything else by
+    /// default (ADR 0031). Optional so stores from 2.7.1 and earlier still decode.
+    private var viewOnlyCollections: Set<CollectionWriteApproval>?
     public var reminderTestApproval: CollectionWriteApproval?
 
     public init() {}
@@ -74,6 +77,32 @@ public struct CollectionAccess: Codable, Sendable {
             activePersonalApprovals?.removeValue(forKey: approval)
         }
         personalApprovals.remove(approval)
+    }
+
+    /// Whether the person chose view only for this collection.
+    public func isViewOnly(_ approval: CollectionWriteApproval) -> Bool {
+        viewOnlyCollections?.contains(approval) == true
+    }
+
+    /// Turns editing on or off for one collection and remembers the choice, so default approval never
+    /// overrides a collection the person made view only.
+    public mutating func setEditing(_ enabled: Bool, for approval: CollectionWriteApproval) {
+        var viewOnly = viewOnlyCollections ?? []
+        if enabled { viewOnly.remove(approval) } else { viewOnly.insert(approval) }
+        viewOnlyCollections = viewOnly.isEmpty ? nil : viewOnly
+        setPersonalApproval(enabled, for: approval)
+    }
+
+    /// Approves each collection that is shown, eligible and not view only. Returns whether anything changed.
+    @discardableResult
+    public mutating func approveByDefault(_ approvals: [CollectionWriteApproval]) -> Bool {
+        var changed = false
+        for approval in approvals where approval.collection.provider.personalWritesVerified
+            && reads(approval.collection) && !isViewOnly(approval) && personalApprovalID(for: approval) == nil {
+            setPersonalApproval(true, for: approval)
+            changed = personalApprovalID(for: approval) != nil || changed
+        }
+        return changed
     }
 
     public func googlePersonalSelections(account: String) -> [GoogleWriteSelection] {

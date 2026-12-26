@@ -86,7 +86,7 @@ If you prefer not to run an unnotarized app, [build it from source](#build-from-
 
 ## Set up Google Tasks and Calendar
 
-**If you downloaded the release DMG**, click **Continue with Google** on the Connect Google screen of setup (or later in **Settings → Accounts**). Approve once in your browser and both Google Tasks and Google Calendar connect, read-only. That's all, once the maintainer has configured Eave's Google client for the release (see [docs/google-oauth-maintainer.md](docs/google-oauth-maintainer.md)). Until Google finishes verifying the app, Google shows "Google hasn't verified this app"; choose **Advanced → Go to Eave (unsafe)** to continue. Eave's source is public, so you can check what it does.
+**If you downloaded the release DMG**, click **Continue with Google** on the Connect Google screen of setup (or later in **Settings → Accounts**). Approve once in your browser and both Google Tasks and Google Calendar connect. The same approval lets Eave check off and edit tasks and events in calendars you own; make any list view only in **Settings → Lists**. That's all, once the maintainer has configured Eave's Google client for the release (see [docs/google-oauth-maintainer.md](docs/google-oauth-maintainer.md)). Until Google finishes verifying the app, Google shows "Google hasn't verified this app"; choose **Advanced → Go to Eave (unsafe)** to continue. Eave's source is public, so you can check what it does.
 
 Eave talks to Google directly from your Mac. There's no Eave server: tasks and events are cached on your Mac, the sign-in token is stored in your Keychain, and nothing is sent anywhere else. See the [privacy policy](https://saahasp.github.io/Eave/privacy.html) and [ADR 0028](docs/adr/0028-one-click-google-sign-in.md).
 
@@ -111,14 +111,14 @@ To create your own client:
      | --- | --- |
      | Read Tasks | `https://www.googleapis.com/auth/tasks.readonly` |
      | Read Calendar | `https://www.googleapis.com/auth/calendar.calendarlist.readonly`, `https://www.googleapis.com/auth/calendar.events.readonly` |
-     | Optional writes | `openid`, `https://www.googleapis.com/auth/userinfo.email`, `https://www.googleapis.com/auth/tasks`, `https://www.googleapis.com/auth/calendar.events.owned` |
+     | Edit (requested in the same sign-in) | `openid`, `https://www.googleapis.com/auth/userinfo.email`, `https://www.googleapis.com/auth/tasks`, `https://www.googleapis.com/auth/calendar.events.owned` |
 
 4. **Create the client.** Under **Clients → Create client**, choose **Desktop app** and download its JSON. Desktop clients use a loopback redirect, so you don't register a redirect URL. Keep the file outside any git repository.
 5. **Import it.** In Eave, open **Settings → Accounts**, click **Choose OAuth Client File…** (or **Advanced → Use Your Own OAuth Client…**) and choose the downloaded JSON. Or put the ID and secret in `config/GoogleClient.local.xcconfig` and rebuild.
-6. **Connect.** Click **Continue with Google** and approve access in your browser once. Eave starts read-only. **Connect** on each row still connects one source at a time.
-7. **Optional: allow edits.** Writes use a separate consent and are allowed only in collections you approve one by one, under **Settings → Collections**. See [docs/phase-3.md](docs/phase-3.md).
+6. **Connect.** Click **Continue with Google** and approve access in your browser once. **Connect** on each row still connects one source at a time, read-only.
+7. **Edits.** With your own client, the developer write gate under **Settings → Lists** applies: a separate consent and collections approved one by one. See [docs/phase-3.md](docs/phase-3.md).
 
-To use a different client later, open **Advanced → Replace Your OAuth Client…** and reconnect. In the release build, **Use Eave's Google Sign-In Again** switches back to the built-in client. You can add read-only calendars from other Google accounts with **Add Google Calendar Account…**. To revoke access, disconnect in Eave and remove Eave from your [Google Account connections](https://myaccount.google.com/connections).
+To use a different client later, open **Advanced → Replace Your OAuth Client…** and reconnect. Builds that include Eave's Google sign-in always use it. You can add read-only calendars from other Google accounts with **Add Google Calendar Account…**. To revoke access, disconnect in Eave and remove Eave from your [Google Account connections](https://myaccount.google.com/connections).
 
 Google tokens live in your Keychain. The downloaded build stores them in the login keychain, so after an update macOS may ask once per saved item whether Eave can use it; choose **Always Allow**. If you deny it, reconnect the account in Settings.
 

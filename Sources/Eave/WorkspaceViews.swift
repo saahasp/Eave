@@ -25,6 +25,18 @@ final class CollectionSettings {
         save()
     }
 
+    func setEditing(_ enabled: Bool, for approval: CollectionWriteApproval) {
+        access.setEditing(enabled, for: approval)
+        save()
+    }
+
+    @discardableResult
+    func approveByDefault(_ approvals: [CollectionWriteApproval]) -> Bool {
+        let changed = access.approveByDefault(approvals)
+        if changed { save() }
+        return changed
+    }
+
     func approveRemindersTest(_ approval: CollectionWriteApproval?) {
         if let approval { access.setPersonalApproval(false, for: approval) }
         access.reminderTestApproval = approval
@@ -472,49 +484,75 @@ struct GoogleReadCollectionSettings: View {
     let google: GoogleConnections
     let writes: GoogleWrites
 
+    /// What Eave does with one Google list or calendar.
+    enum Mode: Hashable { case edit, view, hidden }
+
     var body: some View {
         Section {
             if let snapshot = google.status(.tasks).snapshot {
                 ForEach(snapshot.taskLists) { list in
-                    readToggle(title: list.title, source: .tasks, id: list.id)
+                    row(title: list.title, source: .tasks, id: list.id)
                 }
             }
             if let snapshot = google.status(.calendar).snapshot {
                 ForEach(snapshot.calendars) { calendar in
-                    readToggle(title: calendar.title, source: .calendar, id: calendar.id)
+                    row(title: calendar.title, source: .calendar, id: calendar.id)
                 }
             }
             if google.status(.tasks).snapshot == nil && google.status(.calendar).snapshot == nil {
-                Label("Connect and refresh Google in Accounts to choose which collections Eave reads.", systemImage: "link")
+                Label("Connect Google in Accounts to choose what Eave does with each list and calendar.", systemImage: "link")
                     .foregroundStyle(.secondary)
             }
         } header: {
-            Text("Google collections")
+            Text("Google lists and calendars")
         } footer: {
-            SettingsFooter("Turn a task list or calendar off to hide it everywhere in Eave. Google keeps it unchanged.")
+            SettingsFooter(writes.editsByDefault
+                ? "View and Edit lets Eave check off, add and change items. View Only shows them without changes. Hidden removes a list from Eave. Google keeps everything either way. You can edit only calendars you own."
+                : "Hidden removes a list or calendar from Eave. Google keeps it unchanged. To edit from Eave, choose Turn On Editing in Accounts.")
         }
     }
 
-    private func readToggle(title: String, source: GoogleSource, id: String) -> some View {
-        Toggle(isOn: Binding(
-            get: { google.reads(source, id) },
-            set: { enabled in
-                google.setReads(enabled, source: source, id: id)
+    private func mode(_ source: GoogleSource, _ id: String) -> Mode {
+        if !google.reads(source, id) { return .hidden }
+        return writes.edits(source, id) ? .edit : .view
+    }
+
+    private func set(_ mode: Mode, source: GoogleSource, id: String) {
+        google.setReads(mode != .hidden, source: source, id: id)
+        if writes.canEdit(source, id) {
+            if mode == .hidden {
+                // Hiding keeps the edit choice for when the list comes back.
                 writes.sync()
+            } else {
+                writes.setEditing(mode == .edit, source: source, id: id)
             }
-        )) {
+        } else {
+            writes.sync()
+        }
+    }
+
+    private func row(title: String, source: GoogleSource, id: String) -> some View {
+        let name = title.isEmpty ? "Untitled" : title
+        let editable = writes.editsByDefault && writes.canEdit(source, id)
+        return Picker(selection: Binding(get: { mode(source, id) }, set: { set($0, source: source, id: id) })) {
+            if editable || mode(source, id) == .edit {
+                Text("View and Edit").tag(Mode.edit)
+            }
+            Text("View Only").tag(Mode.view)
+            Text("Hidden").tag(Mode.hidden)
+        } label: {
             HStack(spacing: JSpace.s) {
                 Image(systemName: source == .tasks ? "checklist" : "calendar")
                     .foregroundStyle(JColor.googleTasks).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title.isEmpty ? "Untitled collection" : title)
-                    Text("\(source.title) · \(id)").font(JFont.caption).foregroundStyle(.secondary)
-                        .lineLimit(1).truncationMode(.middle)
+                    Text(name)
+                    Text(source.title).font(JFont.caption).foregroundStyle(.secondary)
                 }
             }
         }
-        .accessibilityLabel("\(title.isEmpty ? "Untitled collection" : title) · \(source.title)")
-        .accessibilityHint("Controls whether Eave reads items in this collection")
+        .pickerStyle(.menu)
+        .accessibilityLabel("\(name) · \(source.title)")
+        .accessibilityHint("Chooses whether Eave shows and edits this \(source == .tasks ? "list" : "calendar")")
     }
 }
 

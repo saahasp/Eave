@@ -445,6 +445,16 @@ enum RenderGallery {
                     AnyView(EaveSettingsView(model: idle, google: google, writes: writes, reminders: reminders,
                                                canvas: canvas, notch: notch, commandBar: commandBar, nudges: nudges))
                 }),
+                Surface(name: "settings-accounts", width: 605, height: 900, defaults: standard,
+                        interact: { await RenderGallery.selectTab(3, titled: "Accounts", in: $0) }, content: {
+                    AnyView(EaveSettingsView(model: idle, google: google, writes: writes, reminders: reminders,
+                                               canvas: canvas, notch: notch, commandBar: commandBar, nudges: nudges))
+                }),
+                Surface(name: "settings-lists", width: 605, height: 760, defaults: standard,
+                        interact: { await RenderGallery.selectTab(4, titled: "Lists", in: $0) }, content: {
+                    AnyView(EaveSettingsView(model: idle, google: google, writes: writes, reminders: reminders,
+                                               canvas: canvas, notch: notch, commandBar: commandBar, nudges: nudges))
+                }),
             ] + notchPlatform + Self.setupSurfaces(SetupServices(model: idle, google: google, writes: writes,
                                                                 reminders: reminders, canvas: canvas, notch: notch,
                                                                 commandBar: commandBar, nudges: nudges))

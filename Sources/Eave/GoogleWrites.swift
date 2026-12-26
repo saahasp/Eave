@@ -13,6 +13,11 @@ final class GoogleWrites {
     private(set) var subject: String?
     private(set) var email: String?
     private(set) var grantClientID: String?
+    /// True when editing came from the one-click sign-in, which approves every eligible collection by default
+    /// unless the person made it view only (ADR 0031).
+    private(set) var editsByDefault = false
+    /// True while ``adopt(client:refreshToken:accessToken:expiresIn:granted:)`` verifies the account.
+    private(set) var adopting = false
     private(set) var authorizing = false
     private(set) var working = false
     private(set) var requiresConsent = false
@@ -77,9 +82,11 @@ final class GoogleWrites {
             subject = grant?.subject
             grantClientID = grant?.client.id
             selection = grant?.selection
+            editsByDefault = grant?.scopes != nil
             ready = true
-            // Due entries dispatch at launch without waiting for activation (ADR 0015).
-            sync()
+            // Due entries dispatch at launch without waiting for activation (ADR 0015). With default edits,
+            // the eligible collections load first, so new lists are approved before the queue runs.
+            if editsByDefault { refreshCandidates() } else { sync() }
         } catch {
             message = "Couldn’t load Google write authorization or the local queue."
         }
@@ -87,7 +94,65 @@ final class GoogleWrites {
 
     /// Activation and wake dispatch anything due now. The retry timer covers the rest.
     func activate() {
-        if ready { sync() }
+        guard ready else { return }
+        if editsByDefault, candidates == nil, !requiresConsent { refreshCandidates() } else { sync() }
+    }
+
+    /// Adopts the edit access granted by the one-click sign-in (ADR 0031), which shares its refresh token with
+    /// the read grants. Verifies the account, saves the edit grant, then loads and approves eligible collections.
+    /// A different account replaces the old edit grant; its queued changes stay saved but blocked.
+    func adopt(client: GoogleCredentials.DesktopClient, refreshToken: String, accessToken: String,
+               expiresIn: TimeInterval?, granted: Set<String>) async {
+        guard ready, !previewing else { return }
+        await operation?.value
+        guard operation == nil else { return }
+        working = true
+        adopting = true
+        let task = Task {
+            defer { operation = nil; working = false; adopting = false }
+            do {
+                let identity = try await GoogleWriteClient(accessToken: accessToken, send: network.get).identity()
+                guard identity.email_verified, !identity.sub.isEmpty else { throw Failure.identity }
+                let kept = identity.sub == subject ? selection : nil
+                let grant = GoogleCredentials.WriteGrant(subject: identity.sub, email: identity.email, client: client,
+                                                         refreshToken: refreshToken, selection: kept,
+                                                         scopes: granted.sorted())
+                try await credentials.saveWriteGrant(grant)
+                access = (grant.subject, accessToken, Date().addingTimeInterval(max(0, (expiresIn ?? 0) - 60)))
+                subject = grant.subject
+                email = grant.email
+                grantClientID = grant.client.id
+                selection = kept
+                editsByDefault = true
+                requiresConsent = false
+                issuePaused = false
+                message = nil
+                await loadCandidates(accessToken: accessToken)
+            } catch {
+                message = "Editing couldn’t be turned on. Choose Continue with Google again to retry."
+            }
+        }
+        operation = task
+        await task.value
+        sync()
+    }
+
+    /// Switches one collection between view only and view and edit.
+    func setEditing(_ enabled: Bool, source: GoogleSource, id: String) {
+        guard let approval = approval(source: source, id: id) else { return }
+        collections.setEditing(enabled, for: approval)
+        sync()
+    }
+
+    /// Whether Eave may edit this collection: it's eligible, shown and approved.
+    func edits(_ source: GoogleSource, _ id: String) -> Bool {
+        guard let approval = approval(source: source, id: id) else { return false }
+        return collections.access.canWrite(approval)
+    }
+
+    /// Whether this collection can be edited at all: a list, or a calendar the account owns.
+    func canEdit(_ source: GoogleSource, _ id: String) -> Bool {
+        candidates?.personalCollections.contains { $0.source == source && $0.id == id } == true
     }
 
     func authorize() {
@@ -149,7 +214,11 @@ final class GoogleWrites {
         guard !previewing, operation == nil, let subject else { return }
         working = true
         operation = Task {
-            defer { operation = nil; working = false }
+            defer {
+                operation = nil
+                working = false
+                if editsByDefault { sync() }
+            }
             do { await loadCandidates(accessToken: try await token(for: subject)) }
             catch { setupFailed(error) }
         }
@@ -157,7 +226,17 @@ final class GoogleWrites {
 
     private func loadCandidates(accessToken: String) async {
         do {
-            candidates = try await GoogleWriteClient(accessToken: accessToken, send: network.get).candidates()
+            let loaded = try await GoogleWriteClient(accessToken: accessToken, send: network.get).candidates()
+            candidates = loaded
+            if editsByDefault, let subject {
+                let approvals = loaded.personalCollections
+                    .filter { selection?.allows(source: $0.source, collectionID: $0.id) != true }
+                    .map { CollectionWriteApproval(.init(.init($0.source), $0.id), account: subject) }
+                if collections.approveByDefault(approvals) {
+                    didWrite?(.tasks)
+                    didWrite?(.calendar)
+                }
+            }
             message = nil
         } catch {
             candidates = nil
@@ -205,7 +284,9 @@ final class GoogleWrites {
         case Failure.auth, GoogleReadClient.Failure.http(401, _, _), OAuthAuthorization.Failure.unexpectedScope:
             access = nil
             requiresConsent = true
-            message = "Reconnect Google write access to choose your test collections."
+            message = editsByDefault
+                ? "Google needs you to sign in again before Eave can edit. Choose Continue with Google in Settings → Accounts."
+                : "Reconnect Google write access to choose your test collections."
         case GoogleWriteClient.Failure.outsideTestCollection:
             message = "The selected collections couldn’t be verified. Reload the list and choose the isolated test collections."
         default:
@@ -224,6 +305,7 @@ final class GoogleWrites {
                 email = nil
                 grantClientID = nil
                 selection = nil
+                editsByDefault = false
                 candidates = nil
                 access = nil
                 requiresConsent = false
@@ -424,15 +506,20 @@ final class GoogleWrites {
         guard var grant = try await credentials.writeGrant(), grant.subject == subject,
               selection == nil || selection == grant.selection || selection?.isPersonal == true else { throw Failure.auth }
         if let access, access.subject == subject, access.until > Date() { return access.token }
-        let flow = try OAuthAuthorization(clientID: grant.client.id, scopes: GoogleSource.testWriteScopes, port: 0)
+        let flow = try OAuthAuthorization(clientID: grant.client.id, scopes: grant.refreshScopes, port: 0)
         let tokens: OAuthAuthorization.Tokens
         do { tokens = try await flow.refresh(grant.refreshToken, desktopSecret: grant.client.secret, using: network.token) }
         catch OAuthAuthorization.Failure.rejected(let code) where code == 400 || code == 401 { throw Failure.auth }
         let identity = try await GoogleWriteClient(accessToken: tokens.accessToken, send: network.get).identity()
         guard identity.sub == subject, identity.email_verified else { throw Failure.auth }
         if let rotated = tokens.refreshToken, rotated != grant.refreshToken {
-            grant.refreshToken = rotated
-            try await credentials.saveWriteGrant(grant)
+            if grant.scopes != nil {
+                // Shared with the read grants: rotate them all together.
+                try await credentials.rotateRefreshToken(from: grant.refreshToken, to: rotated)
+            } else {
+                grant.refreshToken = rotated
+                try await credentials.saveWriteGrant(grant)
+            }
         }
         storeAccess(tokens, subject: subject)
         return tokens.accessToken

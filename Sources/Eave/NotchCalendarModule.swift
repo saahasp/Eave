@@ -657,9 +657,9 @@ private struct NotchQuickEventForm: View {
 
     private var unavailable: some View {
         VStack(alignment: .leading, spacing: JSpace.s) {
-            Label("No calendar is approved for changes.", systemImage: "lock")
+            Label("No calendar can be edited yet.", systemImage: "lock")
                 .font(JFont.secondary.weight(.medium))
-            Text("Eave adds events only to calendars you approve, under Settings → Collections → Google personal write approvals. You can also draft it on the Calendar page.")
+            Text("Choose View and Edit for one of your calendars in Settings → Lists, or turn on editing in Settings → Accounts. You can also draft it on the Calendar page.")
                 .font(JFont.caption).foregroundStyle(.notchSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {

@@ -180,7 +180,7 @@ private struct SetupExtraDetail: View {
 
     private var reminders: some View {
         let access = services.reminders
-        return SetupDetailRow(text: "Shows your Reminders lists with your tasks. Choose which lists in Settings → Collections.") {
+        return SetupDetailRow(text: "Shows your Reminders lists with your tasks. Choose which lists in Settings → Lists.") {
             switch access.permission {
             case .unrequested:
                 Button("Allow Access…", action: access.requestAccess)

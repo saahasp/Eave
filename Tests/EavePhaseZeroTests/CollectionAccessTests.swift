@@ -187,3 +187,46 @@ import Testing
     try store.save(.init(countdowns: [completed]))
     #expect(try store.load().countdowns.first?.completedAt == original.target)
 }
+
+@Test func defaultApprovalEditsShownGoogleCollectionsButRespectsViewOnly() throws {
+    var access = CollectionAccess()
+    let list = CollectionWriteApproval(.init(.googleTasks, "list-a"), account: "google-subject")
+    let calendar = CollectionWriteApproval(.init(.googleCalendar, "calendar-a"), account: "google-subject")
+    let hidden = CollectionWriteApproval(.init(.googleTasks, "list-hidden"), account: "google-subject")
+    let reminders = CollectionWriteApproval(.init(.appleReminders, "my-list"), account: "local-source")
+    access.excludedReads.insert(hidden.collection)
+
+    let approved = access.approveByDefault([list, calendar, hidden, reminders])
+    #expect(approved)
+    #expect(access.canWrite(list) && access.canWrite(calendar))
+    #expect(!access.canWrite(hidden))
+    #expect(!access.canWrite(reminders))
+    let firstID = try #require(access.personalApprovalID(for: list))
+    // Running it again changes nothing and keeps the approval identity, so queued edits stay valid.
+    let repeated = access.approveByDefault([list, calendar])
+    #expect(!repeated)
+    #expect(access.personalApprovalID(for: list) == firstID)
+
+    access.setEditing(false, for: list)
+    #expect(access.isViewOnly(list) && !access.canWrite(list))
+    let overridden = access.approveByDefault([list])
+    #expect(!overridden)
+    #expect(!access.canWrite(list))
+
+    access.setEditing(true, for: list)
+    #expect(!access.isViewOnly(list) && access.canWrite(list))
+    #expect(access.personalApprovalID(for: list) != firstID)
+
+    let decoded = try JSONDecoder().decode(CollectionAccess.self, from: JSONEncoder().encode(access))
+    #expect(decoded.canWrite(list) && decoded.canWrite(calendar))
+    var viewOnly = decoded
+    viewOnly.setEditing(false, for: calendar)
+    let again = try JSONDecoder().decode(CollectionAccess.self, from: JSONEncoder().encode(viewOnly))
+    #expect(again.isViewOnly(calendar))
+}
+
+@Test func collectionAccessFromBeforeDefaultEditsStillDecodes() throws {
+    let legacy = #"{"excludedReads":[],"personalApprovals":[]}"#
+    let access = try JSONDecoder().decode(CollectionAccess.self, from: Data(legacy.utf8))
+    #expect(!access.isViewOnly(.init(.init(.googleTasks, "list-a"), account: "google-subject")))
+}

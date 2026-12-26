@@ -52,20 +52,24 @@ struct EaveSettingsView: View {
                     }
                 }.formStyle(.grouped)
             }
-            Tab("Collections", systemImage: "square.stack") {
+            Tab("Lists", systemImage: "square.stack") {
                 Form {
                     GoogleReadCollectionSettings(google: google, writes: writes)
-                    AppleReminderSettings(reminders: reminders)
-                    Section {
-                        DisclosureGroup("Manage Google test writes and personal approvals") {
-                            GoogleWriteSettings(writes: writes, hasClient: google.hasClient, readingConsent: google.isAuthorizing,
-                                                clientDescription: google.clientDescription(writes.grantClientID))
-                            GooglePersonalCollectionSettings(writes: writes)
+                    if reminders.isShown { AppleReminderSettings(reminders: reminders) }
+                    // The separate edit consent and its disposable test collections are developer tools. The
+                    // one-click sign-in covers editing in builds that carry Eave's Google client (ADR 0031).
+                    if !google.hasBundledClient || !writes.editsByDefault && writes.subject != nil {
+                        Section {
+                            DisclosureGroup("Manage Google test writes and personal approvals") {
+                                GoogleWriteSettings(writes: writes, hasClient: google.hasClient, readingConsent: google.isAuthorizing,
+                                                    clientDescription: google.clientDescription(writes.grantClientID))
+                                GooglePersonalCollectionSettings(writes: writes)
+                            }
+                        } header: {
+                            Text("Write access")
+                        } footer: {
+                            SettingsFooter("Eave changes Google only in collections you approve here, one at a time. Canvas is always read-only.")
                         }
-                    } header: {
-                        Text("Write access")
-                    } footer: {
-                        SettingsFooter("Eave changes Google only in collections you approve here, one at a time. Canvas is always read-only.")
                     }
                 }.formStyle(.grouped)
             }
@@ -133,16 +137,6 @@ private struct GeneralSettings: View {
             }
             .onAppear { modelAvailability = BriefModelAvailability.current }
             Section {
-                Toggle("Show Apple Reminders", isOn: Binding(
-                    get: { reminders.isShown },
-                    set: { reminders.shownPreference = $0 }
-                ))
-            } header: {
-                Text("Sources")
-            } footer: {
-                SettingsFooter("Shows Reminders in the sidebar, Today and capture. Hiding it keeps Reminders access and your lists unchanged.")
-            }
-            Section {
                 LabeledContent {
                     Button("Run Setup Again…") {
                         openWindow(id: SetupCoordinator.windowID)
@@ -159,6 +153,7 @@ private struct GeneralSettings: View {
             }
             Section {
                 CommandShortcutSetting(controller: commandBar)
+                DisclosureGroup("All keyboard shortcuts") {
                 // Apple's modifier order (⌃⌥⇧⌘), matching the bindings in the menus and pages.
                 LabeledContent("Open a workspace", value: "⌘1–⌘6")
                 LabeledContent("Start focus", value: "⇧⌘F")
@@ -176,6 +171,7 @@ private struct GeneralSettings: View {
                 LabeledContent("Calendar: today", value: CalendarKeyCommand.today.symbol)
                 LabeledContent("Calendar: Day, Week, Month, Agenda",
                                value: "\(CalendarKeyCommand.day.symbol)–\(CalendarKeyCommand.agenda.symbol)")
+                }
             } header: {
                 Text("Keyboard shortcuts")
             } footer: {
@@ -536,10 +532,14 @@ private struct ReminderAccountSection: View {
         Section {
             AccountStatusRow(name: "Apple Reminders", subtitle: reminders.permission == .available ? "Through macOS" : nil,
                              symbol: "list.bullet.circle.fill", color: JColor.reminders, status: status, primary: primary)
+            Toggle("Show Reminders in Eave", isOn: Binding(
+                get: { reminders.isShown },
+                set: { reminders.shownPreference = $0 }
+            ))
         } header: {
             Text("Apple Reminders")
         } footer: {
-            SettingsFooter("Reminders connects through macOS and needs no sign-in. Choose which lists Eave reads in Collections. Personal lists stay read-only.")
+            SettingsFooter("Reminders connects through macOS and needs no sign-in. Turn it off to hide Reminders from the sidebar, Today and capture; your lists stay unchanged.")
         }
     }
 

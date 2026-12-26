@@ -33,7 +33,7 @@ final class GoogleConnections: Identifiable {
     var hasBundledClient: Bool { bundledClient != nil }
     /// Which client new consents use, or nil when Google needs the import flow first.
     var clientOrigin: GoogleClientOrigin? {
-        importedClientID != nil ? .imported : (bundledClient != nil ? .bundled : nil)
+        bundledClient != nil ? .bundled : (importedClientID != nil ? .imported : nil)
     }
     /// The README section that explains bringing your own OAuth client.
     static let setupGuide = URL(string: "https://github.com/saahasp/Eave#set-up-google-tasks-and-calendar")!
@@ -54,6 +54,8 @@ final class GoogleConnections: Identifiable {
     @ObservationIgnored private let network = GoogleNetwork()
     @ObservationIgnored private let bundledClient: GoogleCredentials.DesktopClient?
     @ObservationIgnored private var signInTask: Task<Void, Never>?
+    /// Called after a one-click sign-in that also granted editing, with the shared token (ADR 0031).
+    @ObservationIgnored var didGrantEdits: (@MainActor (GoogleCredentials.DesktopClient, GoogleOneClickSignIn.Outcome) async -> Void)?
     /// Set only by ``init(previewSnapshots:connection:email:collections:)``: no Keychain, cache, network or refresh.
     @ObservationIgnored private var previewing = false
 
@@ -436,6 +438,7 @@ final class GoogleConnections: Identifiable {
                                     busy: true, snapshot: redacted)
             try await cache.save(redacted, for: source, connection: grant.connection)
         }
+        if outcome.editsGranted { await didGrantEdits?(choice.client, outcome) }
         return outcome.sources
     }
 

@@ -7,7 +7,7 @@ import EaveDomain
 
 /// Where the client used for a new consent comes from.
 public enum GoogleClientOrigin: String, Sendable, Equatable {
-    /// A Desktop client the person imported in Settings. It always wins, as an advanced override.
+    /// A Desktop client the person imported in Settings. Used only by builds without a bundled client.
     case imported
     /// The maintainer's Desktop client, injected into Info.plist at build time and never committed.
     case bundled
@@ -23,11 +23,12 @@ public struct GoogleClientChoice: Sendable {
         self.origin = origin
     }
 
-    /// Imported first, then bundled, else nothing (the import flow).
+    /// Bundled first, then imported, else nothing (the import flow). A release build always signs in with
+    /// Eave's own client (ADR 0031); an imported client only serves builds that don't carry one.
     public static func resolve(imported: GoogleCredentials.DesktopClient?,
                                bundled: GoogleCredentials.DesktopClient?) -> GoogleClientChoice? {
-        if let imported { return .init(client: imported, origin: .imported) }
         if let bundled { return .init(client: bundled, origin: .bundled) }
+        if let imported { return .init(client: imported, origin: .imported) }
         return nil
     }
 }
@@ -81,22 +82,42 @@ public enum GoogleBundledClient {
     }
 }
 
-/// One consent for both Google Tasks and Google Calendar reads.
+/// One consent for Google Tasks and Google Calendar: reading both, and editing tasks and owned calendars.
 public enum GoogleCombinedConsent {
     /// The sources one sign-in connects, in display order.
     public static let sources: [GoogleSource] = [.tasks, .calendar]
 
     /// The union of the sources' read scopes, without duplicates, in a stable order:
     /// `tasks.readonly`, `calendar.calendarlist.readonly` and `calendar.events.readonly`.
-    public static var scopes: [String] {
+    public static var readScopes: [String] {
         var seen = Set<String>()
         return sources.flatMap(\.productReadScopes).filter { seen.insert($0).inserted }
     }
 
-    /// The sources whose read scopes were all granted. Google's granular consent can grant only some.
-    public static func connectedSources(granted: Set<String>) -> [GoogleSource] {
-        sources.filter { Set($0.productReadScopes).isSubset(of: granted) }
+    /// What editing needs (ADR 0031): the account's identity, `tasks` and `calendar.events.owned`.
+    public static var editScopes: [String] { GoogleSource.testWriteScopes }
+
+    /// Everything one sign-in requests: the read scopes, then the edit scopes not already listed.
+    public static var scopes: [String] {
+        var seen = Set<String>()
+        return (readScopes + editScopes).filter { seen.insert($0).inserted }
     }
+
+    /// The sources that can be read with what was granted. Google's granular consent can grant only some.
+    /// Full `tasks` access also reads tasks, so a person who keeps editing but unticks viewing still connects.
+    public static func connectedSources(granted: Set<String>) -> [GoogleSource] {
+        sources.filter { source in
+            if source == .tasks, granted.contains(fullTasksScope) { return true }
+            return Set(source.productReadScopes).isSubset(of: granted)
+        }
+    }
+
+    /// Whether every edit scope was granted, so the same token can also change Google.
+    public static func editsGranted(_ granted: Set<String>) -> Bool {
+        Set(editScopes).isSubset(of: granted)
+    }
+
+    static let fullTasksScope = "https://www.googleapis.com/auth/tasks"
 
     /// One grant per connected source, sharing the client and refresh token, each with its own new connection UUID
     /// (a new consent always gets a new cache binding) and the granted scopes recorded for refresh checks.
@@ -139,6 +160,9 @@ public struct GoogleOneClickSignIn: Sendable {
         public let granted: Set<String>
         public let sources: [GoogleSource]
 
+        /// Whether the person also allowed editing.
+        public var editsGranted: Bool { GoogleCombinedConsent.editsGranted(granted) }
+
         /// When the access token should be treated as expired, a minute early, measured from `now`.
         public func accessExpiry(now: Date) -> Date { now.addingTimeInterval(max(0, (expiresIn ?? 0) - 60)) }
 
@@ -150,7 +174,7 @@ public struct GoogleOneClickSignIn: Sendable {
     }
 
     public enum Failure: Error, Equatable {
-        /// Google granted neither source's full read scopes.
+        /// Google granted neither source's read scopes.
         case nothingGranted
     }
 
@@ -231,9 +255,9 @@ public enum GoogleSignInFailure: Sendable, Equatable {
         switch self {
         case .cancelled: "Sign-in was cancelled."
         case .declined: "Google access wasn’t allowed. Choose Continue with Google to try again."
-        case .blocked: "Your Google account or organization doesn’t allow Eave. Try a personal account, or use your own OAuth client under Advanced."
-        case .timedOut: "Sign-in didn’t finish. If Google said “Access blocked”, this Google project isn’t open to your account yet; try again later or use your own OAuth client under Advanced."
-        case .clientRejected: "Google didn’t accept this build’s sign-in setup. Use your own OAuth client under Advanced."
+        case .blocked: "Your Google account or organization doesn’t allow Eave. Try a personal Google account."
+        case .timedOut: "Sign-in didn’t finish. If Google said “Access blocked”, Eave isn’t open to your account yet. Try again later."
+        case .clientRejected: "Google didn’t accept this copy of Eave’s sign-in. Update Eave and try again."
         case .nothingGranted: "Eave needs read access to Tasks or Calendar. Try again and leave the boxes checked."
         case .browserUnavailable: "Eave couldn’t open your browser."
         case .keychainUnavailable: "Eave couldn’t save your sign-in to Keychain. Unlock your Mac and try again."
