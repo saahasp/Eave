@@ -36,6 +36,10 @@ struct GuidedTourScene {
     var statusItem: CGRect?
     /// The command bar's frame while it shows.
     var commandBar: CGRect?
+    /// The modules in the open panel's strip, in order, for pointing at one tab.
+    var modules: [String] = []
+    /// Privacy mode's button shows before the pin in the open panel's header.
+    var privacy = false
 }
 
 /// Turns a card's target into rectangles on screen, and places the card around them.
@@ -50,10 +54,6 @@ enum GuidedTourResolver {
         var sides: [GuidedTourLayout.Side]
     }
 
-    /// The module strip's band at the top of the open panel: the housing band plus the tab row (see
-    /// `NotchController.inModuleStrip`).
-    static let stripHeight: CGFloat = 46
-
     static func target(_ target: GuidedTourTarget, scene: GuidedTourScene) -> Target? {
         let below: [GuidedTourLayout.Side] = [.below, .trailing, .leading, .above]
         let beside: [GuidedTourLayout.Side] = [.trailing, .leading, .below, .above]
@@ -64,21 +64,37 @@ enum GuidedTourResolver {
             let rect = scene.statusItem?.insetBy(dx: -6, dy: 0)
                 ?? GuidedTourSpace.menuBarTrailing(screen: scene.screen, height: scene.menuBarHeight)
             return Target(point: rect, avoid: rect, spotlight: rect.insetBy(dx: -4, dy: -2), sides: below)
-        case .housing, .floatingTab, .moduleStrip, .ears:
+        case .housing, .floatingTab, .panel, .moduleStrip, .tab, .pinButton, .settingsButton, .collapseButton, .ears:
             guard let geometry = scene.geometry else { return nil }
             let island = geometry.attachment == .island
             let housing = island
                 ? CGRect(x: geometry.housingCenter - geometry.housingWidth / 2, y: geometry.compact.minY,
                          width: geometry.housingWidth, height: geometry.compact.height)
                 : geometry.compact
-            if scene.open {
+            if scene.open, target != .ears, target != .housing, target != .floatingTab {
                 let panel = geometry.expanded
-                if target == .moduleStrip {
-                    let band = geometry.housingBand + stripHeight
-                    let strip = CGRect(x: panel.minX, y: panel.maxY - band, width: panel.width, height: band)
-                    return Target(point: strip, avoid: panel, spotlight: panel.insetBy(dx: -6, dy: -6), sides: beside)
+                let spotlight = panel.insetBy(dx: -6, dy: -6)
+                let header = GuidedTourHeader.layout(
+                    panel: panel, housingWidth: island ? geometry.housingWidth : 0,
+                    housingHeight: island ? geometry.housingBand : 0, modules: scene.modules.count,
+                    extraButtons: scene.privacy ? 1 : 0)
+                let point: CGRect
+                switch target {
+                case .moduleStrip: point = header.strip
+                case let .tab(module):
+                    guard let index = scene.modules.firstIndex(of: module), index < header.tabs.count else {
+                        point = header.strip
+                        break
+                    }
+                    point = header.tabs[index].insetBy(dx: -3, dy: -3)
+                case .pinButton: point = header.pin.insetBy(dx: -2, dy: -2)
+                case .settingsButton: point = header.settings.insetBy(dx: -2, dy: -2)
+                case .collapseButton: point = header.collapse.insetBy(dx: -2, dy: -2)
+                default: point = panel
                 }
-                return Target(point: panel, avoid: panel, spotlight: panel.insetBy(dx: -6, dy: -6), sides: beside)
+                // Marks on the header come from below, so the arrow rises to one icon instead of crossing the row.
+                let onHeader = point != panel && target != .moduleStrip
+                return Target(point: point, avoid: panel, spotlight: spotlight, sides: onHeader ? below : beside)
             }
             if target == .ears, island {
                 // The arrow points at the right ear, where values show; the spotlight takes in both.

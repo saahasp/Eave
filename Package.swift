@@ -13,7 +13,10 @@ let package = Package(
     ],
     targets: [
         .systemLibrary(name: "CSQLite"),
-        .target(name: "EaveDomain"),
+        // Zstandard's decoder, vendored from the 1.5.7 release (Sources/CZstd/README.md, ADR 0032).
+        .target(name: "CZstd", exclude: ["LICENSE", "README.md"],
+                cSettings: [.define("ZSTD_DISABLE_ASM", to: "1")]),
+        .target(name: "EaveDomain", dependencies: ["CZstd"]),
         .target(name: "EavePersistence", dependencies: ["CSQLite", "EaveDomain"]),
         .target(name: "EavePlatform", dependencies: ["EaveDomain"]),
         .target(name: "EaveSync", dependencies: ["EaveDomain"]),

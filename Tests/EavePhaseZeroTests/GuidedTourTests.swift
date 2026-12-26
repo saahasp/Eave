@@ -10,30 +10,90 @@ struct GuidedTourTests {
 
     // MARK: Plans
 
-    @Test func islandPlanRunsThroughEverySeven() {
-        let cards = GuidedTourPlan.cards(surface: .island, shortcut: "⌃⌥Space")
-        #expect(cards.map(\.step) == GuidedTourStep.allCases)
-        #expect(cards.first?.trigger == .notchOpens)
-        #expect(cards.first?.target == .housing)
-        #expect(cards[1].trigger == .pinned)
-        #expect(cards[2].trigger == .moduleChanges && cards[2].target == .moduleStrip)
-        #expect(cards[3].target == .ears && cards[3].trigger == .manual)
-        #expect(cards[4].trigger == .commandBarOpens && cards[4].keys == ["⌃", "⌥", "Space"])
-        #expect(cards[4].message.contains("⌃⌥Space"))
-        #expect(cards[5].target == .menuBar && cards[5].action == .openToday)
+    private let modules = ["Focus", "Tasks", "Calendar", "Camera", "Shelf"]
+
+    private func islandCards(_ options: GuidedTourOptions? = nil) -> [GuidedTourCard] {
+        GuidedTourPlan.cards(options ?? GuidedTourOptions(surface: .island, shortcut: "⌃⌥Space", modules: modules))
+    }
+
+    @Test func islandPlanWalksThroughEveryTabAndButton() {
+        let cards = islandCards()
+        #expect(cards.map(\.step) == [
+            .notch, .pin, .module("Focus"), .module("Tasks"), .module("Calendar"), .module("Camera"), .module("Shelf"),
+            .pinButton, .settingsButton, .collapse, .activities, .commandBar, .menuBar, .settings, .done,
+        ])
+        #expect(cards[0].trigger == .notchOpens && cards[0].target == .housing && cards[0].action == .showMe)
+        #expect(cards[1].trigger == .pinned && cards[1].target == .panel && cards[1].action == .showMe)
+        #expect(cards[1].message.contains("anywhere"))
+        #expect(cards[2].target == .tab("Focus") && cards[2].notch == .open(module: "Focus"))
+        #expect(cards[2].message.contains("Each icon"))
+        #expect(cards[3].trigger == .manual && cards[3].message == GuidedTourPlan.moduleBlurbs["Tasks"])
+        // The tour never turns the camera on by itself.
+        #expect(cards[5].notch == .open(module: nil) && cards[5].target == .tab("Camera"))
+        #expect(cards[7].target == .pinButton && cards[8].target == .settingsButton)
+        #expect(cards[9].target == .collapseButton && cards[9].trigger == .notchCloses)
+        #expect(cards[10].target == .ears && cards[10].notch == .closed
+                && cards[10].illustration == .liveActivity(island: true))
+        #expect(cards[11].trigger == .commandBarOpens && cards[11].keys == ["⌃", "⌥", "Space"])
+        #expect(cards[11].message.contains("⌃⌥Space"))
+        #expect(cards[12].target == .menuBar && cards[12].action == .openToday)
+        #expect(cards[13].target == .menuBar && cards[13].message.contains("Settings"))
         #expect(cards.last?.step == .done && cards.last?.target == GuidedTourTarget.none)
     }
 
+    @Test func everyGestureStepHasAWayForward() {
+        for options in [
+            GuidedTourOptions(surface: .island, shortcut: "⌃⌥Space", modules: modules),
+            GuidedTourOptions(surface: .floating, shortcut: nil, modules: modules, hover: false),
+            GuidedTourOptions(surface: .island, shortcut: "⌃⌥J", modules: modules, hover: true, click: false),
+            GuidedTourOptions(surface: .island, shortcut: nil, modules: [], hover: false, click: false, gestures: false,
+                              pressAndHold: false),
+        ] {
+            for card in GuidedTourPlan.cards(options) where card.trigger == .notchOpens || card.trigger == .pinned {
+                #expect(card.action == .showMe, "\(card.step) can be shown")
+                #expect(card.hint != nil)
+            }
+        }
+    }
+
+    @Test func onlyEnabledModulesGetSteps() {
+        let cards = islandCards(GuidedTourOptions(surface: .island, shortcut: "⌃⌥Space", modules: ["Tasks", "Music"]))
+        #expect(cards.compactMap(\.step.module) == ["Tasks", "Music"])
+        #expect(cards.first { $0.step.module != nil }?.message.contains("Each icon") == true)
+        let none = islandCards(GuidedTourOptions(surface: .island, shortcut: "⌃⌥Space", modules: []))
+        #expect(none.allSatisfy { $0.step.module == nil })
+        #expect(none.contains { $0.step == .pinButton })
+    }
+
+    @Test func notchSettingsChangeHowTheFirstStepsAsk() {
+        // Click to pin off: the pin step points at the pin button instead of the whole panel.
+        let pinOnly = islandCards(GuidedTourOptions(surface: .island, shortcut: nil, modules: modules, click: false))
+        #expect(pinOnly[1].step == .pin && pinOnly[1].target == .pinButton && pinOnly[1].hint == "Click the pin")
+        // Hover off: a click opens the notch pinned, so there's no preview to pin.
+        let clickOnly = islandCards(GuidedTourOptions(surface: .island, shortcut: nil, modules: modules, hover: false))
+        #expect(clickOnly[0].hint == "Click the notch" && !clickOnly.contains { $0.step == .pin })
+        // Neither: a swipe, else press and hold, else Show Me.
+        let swipe = islandCards(GuidedTourOptions(surface: .island, shortcut: nil, modules: modules, hover: false,
+                                                  click: false))
+        #expect(swipe[0].message.contains("Swipe down") && swipe[1].target == .pinButton)
+        let hold = islandCards(GuidedTourOptions(surface: .island, shortcut: nil, modules: modules, hover: false,
+                                                 click: false, gestures: false))
+        #expect(hold[0].message.contains("Press and hold"))
+        let none = islandCards(GuidedTourOptions(surface: .island, shortcut: nil, modules: modules, hover: false,
+                                                 click: false, gestures: false, pressAndHold: false))
+        #expect(none[0].message.contains("Show Me"))
+    }
+
     @Test func floatingPlanPointsAtTheTab() {
-        let cards = GuidedTourPlan.cards(surface: .floating, shortcut: "⌃⌥J")
-        #expect(cards.map(\.step) == GuidedTourStep.allCases)
-        #expect(cards[0].target == .floatingTab && cards[1].target == .floatingTab)
-        #expect(cards[4].keys == ["⌃", "⌥", "J"])
+        let cards = GuidedTourPlan.cards(surface: .floating, shortcut: "⌃⌥J", modules: modules)
+        #expect(cards[0].target == .floatingTab && cards[1].message.contains("open tab"))
+        #expect(cards.first { $0.step == .commandBar }?.keys == ["⌃", "⌥", "J"])
+        #expect(cards.first { $0.step == .activities }?.illustration == .liveActivity(island: false))
     }
 
     @Test func offPlanOffersToTurnTheNotchOnAndSkipsNotchSteps() {
-        let cards = GuidedTourPlan.cards(surface: .off, shortcut: nil)
-        #expect(cards.map(\.step) == [.notch, .commandBar, .menuBar, .done])
+        let cards = GuidedTourPlan.cards(surface: .off, shortcut: nil, modules: modules)
+        #expect(cards.map(\.step) == [.notch, .commandBar, .menuBar, .settings, .done])
         #expect(cards[0].action == .turnOnNotch && cards[0].target == GuidedTourTarget.none)
         #expect(cards[1].keys.isEmpty && cards[1].message.contains("Settings"))
     }
@@ -51,10 +111,25 @@ struct GuidedTourTests {
         #expect(GuidedTourPlan.keys(forShortcut: "").isEmpty)
     }
 
+    @Test func copyStaysShortAndPlain() {
+        let cards = islandCards(GuidedTourOptions(surface: .island, shortcut: "⌃⌥Space",
+                                                  modules: Array(GuidedTourPlan.moduleBlurbs.keys)))
+        for card in cards {
+            #expect(card.title.count <= 28, "\(card.title)")
+            #expect(card.message.count <= 150, "\(card.step): \(card.message.count) characters")
+        }
+    }
+
     // MARK: Sequencing
 
     private func islandState(_ signals: GuidedTourSignals = .init()) -> GuidedTourState {
-        GuidedTourState(cards: GuidedTourPlan.cards(surface: .island, shortcut: "⌃⌥Space"), signals: signals)
+        GuidedTourState(cards: islandCards(), signals: signals)
+    }
+
+    private func state(at step: GuidedTourStep, _ signals: GuidedTourSignals = .init()) -> GuidedTourState {
+        var state = islandState(signals)
+        while state.card.step != step { state.next(signals) }
+        return state
     }
 
     @Test func nextBackAndFinish() {
@@ -68,7 +143,7 @@ struct GuidedTourTests {
         let r3 = state.back(.init())
         #expect(r3)
         #expect(state.card.step == .notch)
-        for _ in 0..<6 { state.next(.init()) }
+        for _ in 0..<(state.cards.count - 1) { state.next(.init()) }
         #expect(state.isLast && state.card.step == .done)
         let r4 = state.next(.init())
         #expect(!r4)
@@ -90,16 +165,19 @@ struct GuidedTourTests {
 
     @Test func openingTheNotchAdvancesTheFirstStep() {
         var state = islandState()
+        #expect(state.waiting(.init()))
         let r8 = state.observe(.init())
         #expect(!r8)
         let r9 = state.observe(.init(notchOpen: true, module: "Focus"))
         #expect(r9)
         #expect(state.card.step == .pin)
+        #expect(state.waiting(.init(notchOpen: true, module: "Focus")))
     }
 
     @Test func aStepWaitsForAFreshChangeNotTheStateItFound() {
         // The notch was already open when the tour began: opening doesn't count until it closes and opens again.
         var state = islandState(.init(notchOpen: true, module: "Focus"))
+        #expect(!state.waiting(.init(notchOpen: true, module: "Focus")), "a step whose condition holds shows no hint")
         let r10 = state.observe(.init(notchOpen: true, module: "Focus"))
         #expect(!r10)
         let r11 = state.observe(.init())
@@ -110,33 +188,74 @@ struct GuidedTourTests {
         // Entered while open and unpinned, so a pin fires straight away.
         let r13 = state.observe(.init(notchOpen: true, pinned: true, module: "Focus"))
         #expect(r13)
-        #expect(state.card.step == .modules)
+        #expect(state.card.step == .module("Focus"))
     }
 
-    @Test func moduleChangeNeedsADifferentModule() {
+    @Test func aClickAnywhereThatPinsAdvancesThePinStep() {
+        // The notch pins a preview clicked anywhere (ADR 0030); the tour only watches for the pin.
+        var state = state(at: .pin, .init(notchOpen: true, module: "Focus"))
+        let r = state.observe(.init(notchOpen: true, pinned: true, module: "Focus"))
+        #expect(r && state.card.step == .module("Focus"))
+    }
+
+    @Test func oneClickThatOpensAndPinsPassesBothSteps() {
+        // Clicking the closed notch before the hover delay opens it pinned: the pin step is already done.
+        var state = islandState()
+        let r = state.observe(.init(notchOpen: true, pinned: true, module: "Focus"))
+        #expect(r)
+        #expect(state.card.step == .module("Focus"))
+    }
+
+    @Test func nextAlwaysMovesOnFromAGestureStep() {
         var state = islandState()
         state.next(.init())
+        #expect(state.card.step == .pin && state.waiting(.init()))
         state.next(.init())
-        #expect(state.card.step == .modules)
-        // Closed on entry: the first module seen becomes the reference.
-        let r14 = state.observe(.init(notchOpen: true, module: "Focus"))
-        #expect(!r14)
-        let r15 = state.observe(.init())
-        #expect(!r15)
-        let r16 = state.observe(.init(notchOpen: true, module: "Focus"))
-        #expect(!r16)
-        let r17 = state.observe(.init(notchOpen: true, pinned: true, module: "Tasks"))
-        #expect(r17)
-        #expect(state.card.step == .activities)
-        // Manual steps never move by themselves.
-        let r18 = state.observe(.init(notchOpen: true, pinned: true, module: "Music", commandBarOpen: true))
-        #expect(!r18)
+        #expect(state.card.step == .module("Focus"))
+    }
+
+    @Test func clickingAnotherTabJumpsToItsStep() {
+        var state = state(at: .module("Focus"), .init(notchOpen: true, pinned: true, module: "Focus"))
+        // The tour switching to the step's own module isn't a jump.
+        let same = state.observe(.init(notchOpen: true, pinned: true, module: "Focus"))
+        #expect(!same)
+        let jumped = state.observe(.init(notchOpen: true, pinned: true, module: "Shelf"))
+        #expect(jumped && state.card.step == .module("Shelf"))
+        let back = state.observe(.init(notchOpen: true, pinned: true, module: "Tasks"))
+        #expect(back && state.card.step == .module("Tasks"))
+        // Opening the notch again after it closed isn't a tab click.
+        let closed = state.observe(.init())
+        #expect(!closed)
+        let reopened = state.observe(.init(notchOpen: true, module: "Focus"))
+        #expect(!reopened && state.card.step == .module("Tasks"))
+    }
+
+    @Test func nextOnAModuleStepSwitchesToTheNextModule() {
+        var state = state(at: .module("Focus"), .init(notchOpen: true, pinned: true, module: "Focus"))
+        state.next(.init(notchOpen: true, pinned: true, module: "Focus"))
+        #expect(state.card.step == .module("Tasks"))
+        // The app shows what the step asks for; that change lands on the step it was made for.
+        #expect(state.card.notch == .open(module: "Tasks"))
+        let r = state.observe(.init(notchOpen: true, pinned: true, module: "Tasks"))
+        #expect(!r && state.card.step == .module("Tasks"))
+    }
+
+    @Test func tabClicksOutsideTheModuleStepsDontJump() {
+        var state = state(at: .pinButton, .init(notchOpen: true, pinned: true, module: "Shelf"))
+        let r = state.observe(.init(notchOpen: true, pinned: true, module: "Tasks"))
+        #expect(!r && state.card.step == .pinButton)
+    }
+
+    @Test func collapsingAdvancesTheCloseStep() {
+        var state = state(at: .collapse, .init(notchOpen: true, pinned: true, module: "Shelf"))
+        #expect(state.waiting(.init(notchOpen: true, pinned: true, module: "Shelf")))
+        let r = state.observe(.init())
+        #expect(r && state.card.step == .activities)
+        #expect(state.card.trigger == .manual, "the ears step never waits for a gesture")
     }
 
     @Test func commandBarOpeningAdvances() {
-        var state = islandState()
-        for _ in 0..<4 { state.next(.init()) }
-        #expect(state.card.step == .commandBar)
+        var state = state(at: .commandBar)
         let r19 = state.observe(.init(commandBarOpen: true))
         #expect(r19)
         #expect(state.card.step == .menuBar)
@@ -144,14 +263,73 @@ struct GuidedTourTests {
 
     @Test func replanKeepsTheStepOrMovesToTheNextOne() {
         var state = GuidedTourState(cards: GuidedTourPlan.cards(surface: .off, shortcut: "⌃⌥Space"), signals: .init())
-        state.replan(GuidedTourPlan.cards(surface: .island, shortcut: "⌃⌥Space"), signals: .init())
+        state.replan(islandCards(), signals: .init())
         #expect(state.card.step == .notch && state.card.trigger == .notchOpens)
         state.next(.init())
         state.next(.init())
-        #expect(state.card.step == .modules)
-        // The notch went away mid-tour: Switch modules isn't in the new plan, so the tour continues at the command bar.
+        state.next(.init())
+        #expect(state.card.step == .module("Tasks"))
+        // Tasks was hidden mid-tour: the tour continues at the module after it.
+        state.replan(islandCards(GuidedTourOptions(surface: .island, shortcut: "⌃⌥Space",
+                                                   modules: ["Focus", "Calendar", "Shelf"])), signals: .init())
+        #expect(state.card.step == .module("Calendar"))
+        // The notch went away: no module steps, so the tour continues at the command bar.
         state.replan(GuidedTourPlan.cards(surface: .off, shortcut: "⌃⌥Space"), signals: .init())
         #expect(state.card.step == .commandBar)
+    }
+
+    @Test func replanningTheSameStepKeepsItsGestureArmed() {
+        var state = islandState()
+        let r = state.observe(.init())
+        #expect(!r)
+        // A setting changed while the first step waited; the step is the same, so its trigger stays armed.
+        state.replan(islandCards(GuidedTourOptions(surface: .island, shortcut: nil, modules: modules)), signals: .init())
+        let opened = state.observe(.init(notchOpen: true, module: "Focus"))
+        #expect(opened && state.card.step == .pin)
+    }
+
+    // MARK: Open panel header
+
+    @Test func headerTabsAndButtonsSitInTheRowBelowTheBandWhenTheEarsAreNarrow() {
+        // A 440-point panel under a 185-point housing: the buttons don't fit the ear, so everything is in the row.
+        let panel = CGRect(x: 536, y: 652, width: 440, height: 330)
+        let header = GuidedTourHeader.layout(panel: panel, housingWidth: 185, housingHeight: 32, modules: 5)
+        #expect(header.tabs.count == 5)
+        let first = header.tabs[0]
+        #expect(first.minX == panel.minX + 26 && first.width == 26)
+        #expect(abs(header.tabs[1].minX - first.maxX - 14) < 0.001)
+        // Below the band, top-down: band 32 + spacing 8, then a 30-point row with the 26-point tab centered.
+        #expect(first.maxY == panel.maxY - 32 - 8 - 2)
+        #expect(header.collapse.maxX == panel.maxX - 26 && header.collapse.width == 30)
+        #expect(header.settings.maxX == header.collapse.minX - 4 && header.pin.maxX == header.settings.minX - 4)
+        #expect(header.collapse.maxY == panel.maxY - 40)
+        #expect(header.strip.contains(CGPoint(x: first.midX, y: first.midY)))
+    }
+
+    @Test func headerUsesTheBandsEarsWhenThereIsRoom() {
+        let panel = CGRect(x: 300, y: 500, width: 760, height: 330)
+        let header = GuidedTourHeader.layout(panel: panel, housingWidth: 185, housingHeight: 32, modules: 4)
+        #expect(header.tabs[0].maxY == panel.maxY - 3, "centered in the 32-point band")
+        #expect(header.collapse.maxY == panel.maxY - 1)
+        // A privacy button pushes nothing on the trailing side: the pin stays third from the end.
+        let privacy = GuidedTourHeader.layout(panel: panel, housingWidth: 185, housingHeight: 32, modules: 4,
+                                              extraButtons: 1)
+        #expect(privacy.pin == header.pin)
+    }
+
+    @Test func manyModulesNarrowTheTabSpacing() {
+        let panel = CGRect(x: 536, y: 652, width: 440, height: 330)
+        let header = GuidedTourHeader.layout(panel: panel, housingWidth: 185, housingHeight: 32, modules: 11)
+        let last = try! #require(header.tabs.last)
+        #expect(last.maxX <= header.pin.minX, "the tabs stay clear of the buttons")
+        #expect(header.tabs[1].minX - header.tabs[0].maxX < 14)
+    }
+
+    @Test func floatingHeaderHasNoBand() {
+        let panel = CGRect(x: 536, y: 600, width: 440, height: 300)
+        let header = GuidedTourHeader.layout(panel: panel, housingWidth: 0, housingHeight: 0, modules: 3)
+        #expect(header.tabs[0].minX == panel.minX + 20 && header.tabs[0].maxY == panel.maxY - 8 - 2)
+        #expect(header.collapse.maxX == panel.maxX - 20)
     }
 
     // MARK: Placement

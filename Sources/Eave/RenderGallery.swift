@@ -378,10 +378,10 @@ enum RenderGallery {
                 notchSurface("agents-module", model: idle, module: .agents) { report(fixtures.agentModuleReports, to: $0) },
                 notchSurface("agents-usage", model: idle, module: .agents) {
                     report(fixtures.agentModuleReports, to: $0)
-                    $0.agents.usage.preview(ClaudeUsageMonitor.gallerySample)
+                    $0.agents.usage.previewSample()
                 },
-                notchSurface("agents-usage-folder", model: idle, module: .agents) {
-                    $0.agents.usage.preview(nil, state: .needsFolder)
+                notchSurface("agents-usage-connect", model: idle, module: .agents) {
+                    $0.agents.usage.preview([.claudeCode: .init(state: .disconnected), .codex: .init(state: .disconnected)])
                 },
                 notchSurface("agents-empty", model: idle, module: .agents),
                 notchSurface("agents-tab-waiting", model: idle, module: nil, attachment: .right, width: 156) {
@@ -483,7 +483,20 @@ enum RenderGallery {
             ] + notchPlatform + Self.setupSurfaces(SetupServices(model: idle, google: google, writes: writes,
                                                                 reminders: reminders, canvas: canvas, notch: notch,
                                                                 commandBar: commandBar, nudges: nudges))
-                + RenderGallery.tourSurfaces()
+                + RenderGallery.tourSurfaces { module in
+                    // The real open panel with every module in the strip, so the tour's tab and button marks can be
+                    // checked against the layout they point at.
+                    let controller = RenderGallery.reading([
+                        "notch.hidden": [String](), "notch.knownModules": NotchModule.allCases.map(\.rawValue),
+                    ]) {
+                        NotchController.preview(settings: NotchPreferences(), model: idle, google: google, writes: writes,
+                                                reminders: reminders, canvas: canvas, module: module,
+                                                attachment: .island, housing: GalleryFixtures.housing)
+                    }
+                    return AnyView(NotchContent(controller: controller, google: google, writes: writes,
+                                                reminders: reminders, canvas: canvas, isCompact: false)
+                        .environment(\.colorScheme, .dark))
+                }
         }
 
         /// First-run setup (ADR 0027): every quick-start screen and card state, and every Customize More step, at the
@@ -900,20 +913,26 @@ private struct TemplateOnlyBriefWriter: BriefWriter {
 // MARK: Guided tour (ADR 0030)
 
 extension RenderGallery {
-    /// Every tour step's overlay over a synthetic 1512 × 982 desktop with a fixture housing, laid out by the same
-    /// resolver and card measurement the live tour uses. `tour-*-celebrate` and `tour-7-done` freeze their bursts.
-    static func tourSurfaces() -> [Surface] {
-        let island = GuidedTourPlan.cards(surface: .island, shortcut: "⌃⌥Space")
+    /// Tour steps' overlays over a synthetic 1512 × 982 desktop with a fixture housing, laid out by the same resolver
+    /// and card measurement the live tour uses. Open-notch steps draw the real open panel from `openPanel` with every
+    /// module in the strip. `tour-2-pin` and `tour-done` freeze their bursts.
+    static func tourSurfaces(openPanel: @escaping @MainActor (NotchModule) -> AnyView) -> [Surface] {
+        let modules = NotchModule.allCases.map(\.rawValue)
+        let island = GuidedTourPlan.cards(surface: .island, shortcut: "⌃⌥Space", modules: modules)
         let off = GuidedTourPlan.cards(surface: .off, shortcut: "⌃⌥Space")
-        let floating = GuidedTourPlan.cards(surface: .floating, shortcut: "⌃⌥Space")
+        let floating = GuidedTourPlan.cards(surface: .floating, shortcut: "⌃⌥Space", modules: modules)
+        let noHover = GuidedTourPlan.cards(GuidedTourOptions(surface: .island, shortcut: "⌃⌥Space", modules: modules,
+                                                             hover: false, click: false))
         func surface(_ name: String, cards: [GuidedTourCard], step: GuidedTourStep, desktop: GalleryTourDesktop.Notch,
-                     celebrate: Bool = false, burst: Double? = nil) -> Surface {
+                     showing: NotchModule = .focus, waiting: Bool? = nil, celebrate: Bool = false,
+                     burst: Double? = nil) -> Surface {
             Surface(name: name, width: GalleryTourDesktop.size.width, height: GalleryTourDesktop.size.height,
                     settle: .milliseconds(900), defaults: RenderGallery.defaults([:]), content: {
                 let index = cards.firstIndex { $0.step == step } ?? 0
                 let card = cards[index]
-                let scene = GalleryTourDesktop.scene(desktop)
-                let waiting = card.trigger != .manual
+                var scene = GalleryTourDesktop.scene(desktop)
+                scene.modules = modules
+                let waiting = waiting ?? (card.trigger != .manual)
                 let draft = GuidedTourFrame(card: card, index: index, count: cards.count, cardRect: .zero,
                                             waiting: waiting)
                 let point = celebrate ? GuidedTourResolver.celebrationPoint(for: cards[max(0, index - 1)].target,
@@ -926,7 +945,7 @@ extension RenderGallery {
                 stage.frame = frame
                 stage.visible = true
                 return AnyView(ZStack {
-                    GalleryTourDesktop(notch: desktop)
+                    GalleryTourDesktop(notch: desktop, openPanel: desktop == .open ? openPanel(showing) : nil)
                     GuidedTourOverlayView(stage: stage, frozenBurst: burst)
                 }
                 .frame(width: GalleryTourDesktop.size.width, height: GalleryTourDesktop.size.height))
@@ -934,15 +953,25 @@ extension RenderGallery {
         }
         return [
             surface("tour-1-notch", cards: island, step: .notch, desktop: .closed),
+            surface("tour-1-notch-no-hover", cards: noHover, step: .notch, desktop: .closed),
             surface("tour-2-pin", cards: island, step: .pin, desktop: .open, celebrate: true, burst: 0.3),
-            surface("tour-3-modules", cards: island, step: .modules, desktop: .open),
-            surface("tour-3-modules-closed", cards: island, step: .modules, desktop: .closed),
-            surface("tour-4-activities", cards: island, step: .activities, desktop: .ears),
-            surface("tour-5-command-bar", cards: island, step: .commandBar, desktop: .closed),
-            surface("tour-6-menu-bar", cards: island, step: .menuBar, desktop: .closed),
-            surface("tour-7-done", cards: island, step: .done, desktop: .closed, burst: 0.38),
+            surface("tour-2-pin-closed", cards: island, step: .pin, desktop: .closed),
+            surface("tour-2-pin-button-only", cards: noHover, step: .pin, desktop: .open),
+            surface("tour-3-module-focus", cards: island, step: .module("Focus"), desktop: .open),
+            surface("tour-3-module-tasks", cards: island, step: .module("Tasks"), desktop: .open, showing: .tasks),
+            surface("tour-3-module-camera", cards: island, step: .module("Camera"), desktop: .open, showing: .music),
+            surface("tour-3-module-agents", cards: island, step: .module("Agents"), desktop: .open, showing: .agents),
+            surface("tour-4-pin-button", cards: island, step: .pinButton, desktop: .open, showing: .agents),
+            surface("tour-4-settings-button", cards: island, step: .settingsButton, desktop: .open, showing: .agents),
+            surface("tour-4-collapse", cards: island, step: .collapse, desktop: .open, showing: .agents),
+            surface("tour-5-activities", cards: island, step: .activities, desktop: .ears),
+            surface("tour-6-command-bar", cards: island, step: .commandBar, desktop: .closed),
+            surface("tour-7-menu-bar", cards: island, step: .menuBar, desktop: .closed),
+            surface("tour-8-settings", cards: island, step: .settings, desktop: .closed),
+            surface("tour-done", cards: island, step: .done, desktop: .closed, burst: 0.38),
             surface("tour-off", cards: off, step: .notch, desktop: .none),
             surface("tour-floating", cards: floating, step: .notch, desktop: .floating),
+            surface("tour-floating-activities", cards: floating, step: .activities, desktop: .floating),
         ]
     }
 }
@@ -958,6 +987,8 @@ struct GalleryTourDesktop: View {
     static let eaveItem = CGRect(x: 1196, y: 0, width: 30, height: 32)
 
     let notch: Notch
+    /// The real open panel for `.open`, or nil for the drawn stand-in.
+    var openPanel: AnyView? = nil
     @Environment(\.colorScheme) private var colorScheme
 
     static func geometry(_ notch: Notch) -> NotchGeometry? {
@@ -994,7 +1025,18 @@ struct GalleryTourDesktop: View {
             if let geometry = Self.geometry(notch) {
                 switch notch {
                 case .open:
-                    openIsland(local(geometry.expanded), band: geometry.housingBand)
+                    if let openPanel {
+                        let frame = local(geometry.expanded)
+                        openPanel
+                            .frame(width: frame.width, height: frame.height)
+                            .background(Color.black)
+                            .clipShape(GalleryTourIslandShape(
+                                bottomRadius: NotchGeometry.islandOpenRadius(preference: NotchCornerRadii.standard),
+                                shoulder: NotchGeometry.islandShoulder))
+                            .position(x: frame.midX, y: frame.midY)
+                    } else {
+                        openIsland(local(geometry.expanded), band: geometry.housingBand)
+                    }
                 case .floating:
                     let tab = local(geometry.compact)
                     Capsule().fill(Color(white: dark ? 0.12 : 0.1))

@@ -1,3 +1,4 @@
+import AppKit
 import CoreLocation
 import Foundation
 import EaveDomain
@@ -42,6 +43,7 @@ final class NotchWeather: NotchService {
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored private var running = false
     @ObservationIgnored private var observing = false
+    @ObservationIgnored private var activation: (any NSObjectProtocol)?
 
     static let cacheKey = "notch.calendar.weatherCache"
     static let attemptKey = "notch.calendar.weatherAttempt"
@@ -71,10 +73,19 @@ final class NotchWeather: NotchService {
         meetings.start()
         observe()
         reconcile()
+        // Coming back from System Settings → Location Services picks up a changed answer without a toggle.
+        if activation == nil {
+            activation = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification,
+                                                                object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.reconcile() }
+            }
+        }
     }
 
     func notchDidStop() {
         running = false
+        if let activation { NotificationCenter.default.removeObserver(activation) }
+        activation = nil
         loop?.cancel()
         loop = nil
         meetings.stop()
@@ -94,12 +105,21 @@ final class NotchWeather: NotchService {
             clearCache()
             return
         }
-        if location.authorization == .notDetermined {
-            status = .needsPermission
-            Task {
-                _ = await location.requestAuthorization()
-                reconcile()
-            }
+        if location.authorization == .notDetermined { requestPermission() }
+    }
+
+    /// Settings → Notch → Allow Location. Brings Eave forward so macOS shows its location prompt, then reconciles with
+    /// the answer. Does nothing once the person has decided; a denial is changed in System Settings.
+    func requestPermission() {
+        guard location.authorization == .notDetermined else {
+            reconcile()
+            return
+        }
+        status = .needsPermission
+        NSApp?.activate()
+        Task {
+            _ = await location.requestAuthorization()
+            reconcile()
         }
     }
 

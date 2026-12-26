@@ -22,8 +22,9 @@ final class AgentActivity: NotchService {
     private(set) var revision = 0
 
     @ObservationIgnored let preferences: NotchAgentsPreferences
-    /// Claude Code token usage (ADR 0025). Opt-in; reads nothing while off.
-    @ObservationIgnored let usage: ClaudeUsageMonitor
+    /// Claude Code and Codex token usage and running sessions (ADR 0025, ADR 0032). Reads nothing until a tool is
+    /// connected.
+    @ObservationIgnored let usage: AgentUsageMonitor
     @ObservationIgnored private var gate = AgentUpdateGate()
     @ObservationIgnored private var notificationBudget = AgentNotificationBudget()
     @ObservationIgnored private var releaseTask: Task<Void, Never>?
@@ -36,7 +37,7 @@ final class AgentActivity: NotchService {
 
     init(context: NotchContext) {
         preferences = context.settings.agents
-        usage = ClaudeUsageMonitor(preferences: context.settings.agents)
+        usage = AgentUsageMonitor(preferences: context.settings.agents)
     }
 
     var runs: [AgentRun] { book.runs }
@@ -91,7 +92,7 @@ final class AgentActivity: NotchService {
     private func apply(_ command: AgentActivityCommand, at date: Date) {
         if let transition = book.apply(command, at: date) {
             notify(transition, at: date)
-            if transition.to.isFinished, transition.run.source == .claudeCode { usage.runFinished() }
+            if transition.to.isFinished { usage.runFinished(transition.run.source) }
         }
         scheduleChange()
     }
@@ -264,11 +265,9 @@ final class AgentActivityProvider: NotchActivityProvider {
         }
     }
 
-    /// The floating tab's detail while an agent runs: the project, then today's Claude Code tokens when usage is on.
+    /// The floating tab's detail while an agent runs: the project, then today's tokens across connected tools.
     private func usageDetail(_ project: String?) -> String? {
-        guard agents.usage.state == .ready, let today = agents.usage.summary?.today, today.tokens.total > 0 else {
-            return project
-        }
+        guard let today = agents.usage.summary(for: nil)?.today, today.tokens.total > 0 else { return project }
         let line = "\(ClaudeUsageFormat.tokens(today.tokens.total)) today"
         return project.map { "\($0) · \(line)" } ?? line
     }
@@ -319,13 +318,47 @@ final class NotchAgentsPreferences {
         didSet { UserDefaults.standard.set(mutedSources.map(\.rawValue).sorted(), forKey: "notch.agents.mutedSources") }
     }
 
-    /// Claude Code token usage in the Agents module (ADR 0025). Off by default.
-    var claudeUsage = UserDefaults.standard.bool(forKey: "notch.agents.claudeUsage") {
-        didSet { UserDefaults.standard.set(claudeUsage, forKey: "notch.agents.claudeUsage") }
-    }
-    /// A read-only security-scoped bookmark to the `.claude` folder the person chose. Holds no file contents.
-    var claudeUsageFolder = UserDefaults.standard.data(forKey: "notch.agents.claudeUsageFolder") {
+    /// A read-only security-scoped bookmark to the `.claude` folder the person allowed (ADR 0025). Holds no file
+    /// contents. Connected means a bookmark is kept; there's no separate switch.
+    var claudeUsageFolder = NotchAgentsPreferences.migratedClaudeFolder() {
         didSet { UserDefaults.standard.set(claudeUsageFolder, forKey: "notch.agents.claudeUsageFolder") }
+    }
+    /// The same for the `.codex` folder (ADR 0032).
+    var codexUsageFolder = UserDefaults.standard.data(forKey: "notch.agents.codexUsageFolder") {
+        didSet { UserDefaults.standard.set(codexUsageFolder, forKey: "notch.agents.codexUsageFolder") }
+    }
+
+    /// Whether Claude Code is connected. Turning it off disconnects; connecting goes through the open panel
+    /// (`AgentUsageMonitor.connect`), so setting true alone does nothing.
+    var claudeUsage: Bool {
+        get { claudeUsageFolder != nil }
+        set { if !newValue { claudeUsageFolder = nil } }
+    }
+
+    func usageFolder(for tool: UsageTool) -> Data? {
+        switch tool {
+        case .claudeCode: claudeUsageFolder
+        case .codex: codexUsageFolder
+        }
+    }
+
+    func setUsageFolder(_ bookmark: Data?, for tool: UsageTool) {
+        switch tool {
+        case .claudeCode: claudeUsageFolder = bookmark
+        case .codex: codexUsageFolder = bookmark
+        }
+    }
+
+    /// Before ADR 0032 Claude Code usage had its own switch, and turning it off kept the folder. People who had it on
+    /// stay connected; a folder kept with the switch off is forgotten, since they'd turned usage off.
+    private static func migratedClaudeFolder() -> Data? {
+        let defaults = UserDefaults.standard
+        let switchKey = "notch.agents.claudeUsage"
+        if defaults.object(forKey: switchKey) != nil {
+            if !defaults.bool(forKey: switchKey) { defaults.removeObject(forKey: "notch.agents.claudeUsageFolder") }
+            defaults.removeObject(forKey: switchKey)
+        }
+        return defaults.data(forKey: "notch.agents.claudeUsageFolder")
     }
 
     init() {}
@@ -361,48 +394,10 @@ struct NotchAgentsSettings: View {
             Text("Agents")
         } footer: {
             Text("Local tools such as Claude Code hooks and scripts/eave-run report runs with eave:// links. "
-                 + "Links only update what the notch shows, and notifications appear only while Eave isn't frontmost.")
+                 + "Links only update what the notch shows, and notifications appear only while Eave isn't frontmost. "
+                 + "Connected tools below also show their running sessions, with no hooks.")
                 .font(JFont.caption).foregroundStyle(.secondary)
         }
-        ClaudeUsageSettings(preferences: agents, usage: controller?.agents.usage)
-    }
-}
-
-/// Settings → Notch → Agents: the opt-in Claude Code usage reading (ADR 0025).
-struct ClaudeUsageSettings: View {
-    @Bindable var preferences: NotchAgentsPreferences
-    let usage: ClaudeUsageMonitor?
-
-    var body: some View {
-        Section {
-            Toggle("Show Claude Code token usage", isOn: Binding(
-                get: { preferences.claudeUsage },
-                set: { on in
-                    preferences.claudeUsage = on
-                    // Turning it on without a folder asks for one; the open panel is the person's choice.
-                    if on, preferences.claudeUsageFolder == nil { usage?.chooseFolder() }
-                }))
-            if preferences.claudeUsage {
-                LabeledContent("Folder") {
-                    HStack {
-                        Text(preferences.claudeUsageFolder == nil ? "Not chosen" : "Chosen")
-                            .foregroundStyle(.secondary)
-                        Button(preferences.claudeUsageFolder == nil ? "Choose…" : "Change…") { usage?.chooseFolder() }
-                            .disabled(usage == nil)
-                        if preferences.claudeUsageFolder != nil {
-                            Button("Forget") { usage?.forgetFolder() }
-                        }
-                    }
-                }
-                if let problem = usage?.problem {
-                    Text(problem).font(JFont.caption).foregroundStyle(JColor.attention)
-                }
-            }
-        } header: {
-            Text("Claude Code usage")
-        } footer: {
-            Text(ClaudeUsageCopy.explanation + " " + ClaudeUsageCopy.estimate)
-                .font(JFont.caption).foregroundStyle(.secondary)
-        }
+        AgentUsageSettings(usage: controller?.agents.usage)
     }
 }

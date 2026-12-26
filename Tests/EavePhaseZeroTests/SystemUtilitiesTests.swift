@@ -276,7 +276,7 @@ private enum Fixture {
         #expect(summary.today.unpricedTokens == 500)
         #expect(summary.week.tokens.total == 2_000_500)
         #expect(abs(summary.week.cost - 14) < 0.0001)
-        #expect(summary.models.map(\.model) == ["claude-opus-5-6", "claude-sonnet-5-6", "mystery-model"])
+        #expect(summary.breakdown(.week).models.map(\.name) == ["claude-opus-5-6", "claude-sonnet-5-6", "mystery-model"])
         ledger.prune(before: summary.weekStart)
         #expect(ledger.records["d"] == nil)
     }

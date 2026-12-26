@@ -244,7 +244,8 @@ struct GuidedTourCardView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center) {
                 Label {
-                    Text(card.step == .done ? "Tour complete" : "Step \(frame.index + 1) of \(frame.count)")
+                    Text(card.step == .done ? "Tour complete" : "\(frame.index + 1) of \(frame.count)")
+                        .monospacedDigit()
                 } icon: {
                     Image(systemName: card.step == .done ? "checkmark.seal.fill" : "sparkles")
                         .foregroundStyle(JColor.accent)
@@ -284,17 +285,24 @@ struct GuidedTourCardView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.top, 14)
             }
+            if case let .liveActivity(island) = card.illustration {
+                GuidedTourActivityDemo(island: island, trigger: frame.index)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 14)
+            }
             if let hint = card.hint, frame.waiting, card.keys.isEmpty {
                 GuidedTourHint(text: hint, trigger: frame.index)
                     .padding(.top, 12)
             }
-            if let action = card.action {
+            // Show Me does a gesture the step is waiting for, so it goes once the step is done.
+            if let action = card.action, action != .showMe || frame.waiting {
                 Button(action.title) { actions.perform(action) }
                     .buttonStyle(GuidedTourButtonStyle(kind: .secondary))
+                    .accessibilityHint(action == .showMe ? "Eave does this step for you" : "")
                     .padding(.top, 12)
             }
             HStack(spacing: JSpace.s) {
-                GuidedTourDots(index: frame.index, count: frame.count)
+                GuidedTourProgress(index: frame.index, count: frame.count)
                 Spacer(minLength: JSpace.s)
                 if frame.index > 0, card.step != .done {
                     Button("Back", action: actions.back)
@@ -359,23 +367,83 @@ private struct GuidedTourButtonStyle: ButtonStyle {
     }
 }
 
-/// Step dots: the current one stretches into a pill.
-private struct GuidedTourDots: View {
+/// A slim progress bar that fills as the tour goes on. The header says "3 of 12"; the tour can run past 20 steps,
+/// too many for dots.
+private struct GuidedTourProgress: View {
     let index: Int
     let count: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 5) {
-            ForEach(0..<count, id: \.self) { dot in
-                Capsule()
-                    .fill(dot == index ? AnyShapeStyle(JColor.accent)
-                                       : AnyShapeStyle(Color.primary.opacity(dot < index ? 0.4 : 0.16)))
-                    .frame(width: dot == index ? 18 : 6, height: 6)
+        let fraction = count > 1 ? CGFloat(index + 1) / CGFloat(count) : 1
+        Capsule()
+            .fill(Color.primary.opacity(0.12))
+            .frame(width: 96, height: 5)
+            .overlay(alignment: .leading) {
+                Capsule().fill(JColor.accent).frame(width: max(5, 96 * fraction), height: 5)
             }
+            .animation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.2), value: index)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The live activities step's picture: a small closed notch whose ears grow out once with a focus timer, so the
+/// step shows what an activity looks like even when nothing is running. Under Reduce Motion it is drawn grown.
+private struct GuidedTourActivityDemo: View {
+    let island: Bool
+    let trigger: Int
+    @State private var grown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.galleryOpaqueGlass) private var gallery
+
+    var body: some View {
+        let housing: CGFloat = island ? 92 : 0
+        let ear: CGFloat = grown ? 58 : 0
+        let height: CGFloat = 26
+        ZStack {
+            // A strip of menu bar for the notch to sit in.
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color.primary.opacity(0.07))
+                .frame(width: 260, height: height + 18)
+            HStack(spacing: 0) {
+                ZStack {
+                    Circle().stroke(Color.cyan.opacity(0.25), lineWidth: 2)
+                    Circle().trim(from: 0, to: 0.62)
+                        .stroke(Color.cyan, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+                .frame(width: 14, height: 14)
+                .frame(width: ear, alignment: .center)
+                .opacity(grown ? 1 : 0)
+                Color.clear.frame(width: housing)
+                Text("24:12")
+                    .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(.cyan)
+                    .fixedSize()
+                    .frame(width: ear, alignment: .center)
+                    .opacity(grown ? 1 : 0)
+            }
+            .frame(height: height)
+            .background {
+                UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10, style: .continuous)
+                    .fill(.black)
+            }
+            .clipped()
+            .frame(height: height + 18, alignment: .top)
         }
-        .animation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.3), value: index)
-        .accessibilityHidden(true)
+        .frame(height: height + 18)
+        .accessibilityElement()
+        .accessibilityLabel(island ? "Example: a focus timer shown beside the camera" : "Example: a focus timer on the tab")
+        .onAppear(perform: grow)
+        .onChange(of: trigger) { grown = false; grow() }
+    }
+
+    private func grow() {
+        if reduceMotion || gallery {
+            grown = true
+        } else {
+            withAnimation(.spring(duration: 0.55, bounce: 0.25).delay(0.5)) { grown = true }
+        }
     }
 }
 

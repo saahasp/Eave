@@ -48,7 +48,7 @@ Choose and order modules in **Settings → Notch → Modules**.
 | Clipboard | Opt-in clipboard history that skips passwords, concealed items and apps you exclude |
 | Notes | Quick local notes |
 | System | CPU, memory, network, disk, and battery with time remaining at a glance |
-| Agents | Status of Claude Code, Codex and long terminal runs, plus optional Claude Code usage |
+| Agents | Status of Claude Code, Codex and long terminal runs, plus optional Claude Code and Codex usage |
 
 ### The workspace
 
@@ -61,9 +61,9 @@ Choose and order modules in **Settings → Notch → Modules**.
 - **Guided tour.** A short on-screen tour points at the real notch, its tabs and live activities, the command bar shortcut and the menu bar item, and moves on as you try each one. Run it from **Help → Take the Tour** or the menu bar.
 - **Shortcuts, Spotlight and Siri.** Start, pause, extend and stop focus, ask for the next deadline or today's focus, and open Today or Calendar.
 
-### Claude Code usage
+### Claude Code and Codex usage
 
-The Agents module can show today's and this week's Claude Code token usage with an estimated cost. It's off by default. When you turn it on, you choose your `~/.claude` folder once, and Eave reads the session logs locally. It never opens credential files and makes no network requests for this feature. To show live agent runs, opt in to the hooks described in [docs/notes/notch-agents.md](docs/notes/notch-agents.md).
+The Agents module can show your Claude Code and Codex tokens for today, this week and this month, with an estimated cost, a daily trend, and the projects and models that used the most. It also lists sessions that are running now. Nothing is read until you click **Connect Claude Code** or **Connect Codex**, which opens a panel already inside `~/.claude` or `~/.codex` where you click **Allow Access**. Eave reads only token counts, model names and project folder names from the session logs, on your Mac. It never opens credential files and makes no network requests for this feature. Finished Codex sessions, which Codex compresses, are included too. To see when an agent needs you or finishes, opt in to the hooks described in [docs/notes/notch-agents.md](docs/notes/notch-agents.md).
 
 ## Requirements
 
@@ -179,6 +179,8 @@ SwiftUI owns the workspace and presentation state, with focused AppKit bridges f
 | [Product and UX](docs/experience.md) | Workspace, launcher, notch, and accessibility |
 | [Eave 2.6](docs/eave-2.6.md) | Notch platform: live activities, shelf, clipboard and notes, Music and System, focus tools, Calendar, meeting notifications, weather and agents |
 | [Eave 2.7](docs/eave-2.7.md) | Easy setup: a five-screen quick start, one-click Google, optional Canvas and extras, and a guided on-screen tour |
+| [Eave 2.8](docs/eave-2.8.md) | Sign in once: one Google approval to view and edit, Settings → Lists, and simpler Accounts |
+| [Eave 2.9](docs/eave-2.9.md) | Smooth start: one-click Open Anyway and location, a tour of the whole notch, and Claude Code and Codex usage |
 | [Eave 2.5](docs/eave-2.5.md) | Plan my day, workload outlook, the on-device daily brief, background refresh, Liquid Glass and the render gallery |
 | [Eave 2.4](docs/eave-2.4.md) | Focus insights, session extension, App Intents, and the Today, menu bar, notch, Settings and Tasks polish |
 | [Eave 2.3](docs/eave-2.3.md) | Deadline nudges, the notch study-gap suggestion, Canvas direct links and schema v5 |

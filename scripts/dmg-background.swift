@@ -1,9 +1,9 @@
-// Draws the release disk image's background: a dark gradient, an arrow from the app to Applications and a
-// one-line instruction. Used by scripts/release.sh, which combines the 1x and 2x renders into one TIFF.
+// Draws the release disk image's background: a dark gradient, an arrow from the app to Applications, and the
+// first-launch step that points at the Allow Eave link. Used by scripts/release.sh, which combines the 1x and 2x renders into one TIFF.
 //
 // Usage: swift scripts/dmg-background.swift <output.png> <scale> [version]
-// The canvas is 640 × 400 points. The icons sit at (170, 190) and (470, 190), measured from the top left, as
-// set in release.sh's Finder layout.
+// The canvas is 640 × 520 points. The icons sit at (170, 190) and (470, 190) and the Allow Eave link at (470, 400),
+// measured from the top left, as set in release.sh's Finder layout.
 import AppKit
 
 let arguments = CommandLine.arguments
@@ -14,7 +14,7 @@ guard arguments.count >= 3, let scale = Double(arguments[2]), scale >= 1 else {
 let output = URL(fileURLWithPath: arguments[1])
 let version = arguments.count > 3 ? arguments[3] : nil
 
-let size = CGSize(width: 640, height: 400)
+let size = CGSize(width: 640, height: 520)
 let pixels = (width: Int(size.width * scale), height: Int(size.height * scale))
 guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels.width, pixelsHigh: pixels.height,
                                  bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
@@ -61,22 +61,58 @@ head.lineCapStyle = .round
 head.lineJoinStyle = .round
 head.stroke()
 
-func draw(_ text: String, font: NSFont, color: NSColor, centerY: CGFloat) {
+func draw(_ text: String, font: NSFont, color: NSColor, centerY: CGFloat, x: CGFloat = 0, width: CGFloat? = nil,
+          alignment: NSTextAlignment = .center) {
     let paragraph = NSMutableParagraphStyle()
-    paragraph.alignment = .center
+    paragraph.alignment = alignment
     let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color, .paragraphStyle: paragraph]
     let string = NSAttributedString(string: text, attributes: attributes)
     let height = string.size().height
-    string.draw(in: CGRect(x: 0, y: centerY - height / 2, width: size.width, height: height))
+    string.draw(in: CGRect(x: x, y: centerY - height / 2, width: width ?? size.width - x, height: height))
 }
+/// Converts a distance from the top, as Finder measures it, to AppKit's bottom-left origin.
+func top(_ y: CGFloat) -> CGFloat { size.height - y }
 
-draw("Eave", font: .systemFont(ofSize: 22, weight: .semibold), color: NSColor(white: 1, alpha: 0.92),
-     centerY: size.height - 52)
-draw("Drag Eave to Applications to install", font: .systemFont(ofSize: 13, weight: .regular),
-     color: NSColor(white: 1, alpha: 0.6), centerY: 92)
-draw(version.map { "Version \($0) · First launch: System Settings → Privacy & Security → Open Anyway" }
-        ?? "First launch: System Settings → Privacy & Security → Open Anyway",
-     font: .systemFont(ofSize: 11, weight: .regular), color: NSColor(white: 1, alpha: 0.38), centerY: 46)
+draw("Eave", font: .systemFont(ofSize: 22, weight: .semibold), color: NSColor(white: 1, alpha: 0.92), centerY: top(52))
+draw("1  Drag Eave to Applications", font: .systemFont(ofSize: 13, weight: .medium),
+     color: NSColor(white: 1, alpha: 0.7), centerY: top(292))
+
+// Divider between the two steps.
+let divider = NSBezierPath()
+divider.move(to: CGPoint(x: 60, y: top(322)))
+divider.line(to: CGPoint(x: 580, y: top(322)))
+divider.lineWidth = 1
+NSColor(white: 1, alpha: 0.08).setStroke()
+divider.stroke()
+
+// Step 2, on the left, with an arrow to the Allow Eave link.
+let left: CGFloat = 60, column: CGFloat = 290
+draw("2  First launch", font: .systemFont(ofSize: 13, weight: .semibold), color: NSColor(white: 1, alpha: 0.85),
+     centerY: top(362), x: left, width: column, alignment: .left)
+let lines = ["Open Eave from Applications. When macOS",
+             "says it can’t check it, choose Done.",
+             "Then double-click Allow Eave and click",
+             "Open Anyway. You only do this once."]
+for (index, line) in lines.enumerated() {
+    draw(line, font: .systemFont(ofSize: 12, weight: .regular), color: NSColor(white: 1, alpha: 0.6),
+         centerY: top(388 + CGFloat(index) * 18), x: left, width: column, alignment: .left)
+}
+let pointer = NSBezierPath()
+pointer.move(to: CGPoint(x: 362, y: top(400)))
+pointer.line(to: CGPoint(x: 392, y: top(400)))
+pointer.move(to: CGPoint(x: 382, y: top(400) + 8))
+pointer.line(to: CGPoint(x: 394, y: top(400)))
+pointer.line(to: CGPoint(x: 382, y: top(400) - 8))
+pointer.lineWidth = 2.5
+pointer.lineCapStyle = .round
+pointer.lineJoinStyle = .round
+NSColor(srgbRed: 0.45, green: 0.65, blue: 1, alpha: 0.85).setStroke()
+pointer.stroke()
+
+if let version {
+    draw("Version \(version)", font: .systemFont(ofSize: 11, weight: .regular), color: NSColor(white: 1, alpha: 0.32),
+         centerY: top(498))
+}
 
 NSGraphicsContext.restoreGraphicsState()
 

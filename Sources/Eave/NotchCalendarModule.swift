@@ -1019,14 +1019,19 @@ struct NotchCalendarSettings: View {
     @ViewBuilder private var weatherStatus: some View {
         switch controller?.weather.status {
         case .needsPermission?:
-            Label("Waiting for location access. macOS asks once.", systemImage: "location")
-                .font(JFont.caption).foregroundStyle(.secondary)
+            HStack {
+                Label("Weather needs your approximate location.", systemImage: "location")
+                    .font(JFont.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button("Allow Location…") { controller?.weather.requestPermission() }
+                    .help("Shows the macOS location prompt for Eave")
+            }
         case .denied?:
             HStack {
                 Label("Location access is off for Eave.", systemImage: "location.slash")
                     .font(JFont.caption).foregroundStyle(.secondary)
                 Spacer()
-                Button("Open Privacy Settings") {
+                Button("Open Location Settings…") {
                     if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices") {
                         NSWorkspace.shared.open(url)
                     }

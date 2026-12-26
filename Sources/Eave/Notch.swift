@@ -282,6 +282,8 @@ final class NotchController: NSObject {
     private var scrollMayBegin = false
     /// A left press began on the closed tab, so its release ends the press wherever it lands.
     private var pressOnTab = false
+    /// A left press began on an open, unpinned panel (a hover preview), so its release pins it (ADR 0030).
+    private var pressOnPreview = false
     /// The closed tab's growth, 0 to 1.
     private var proximity: CGFloat = 0
     /// Whether a live or critical activity or the completion cue shows, for **Show only when an activity is running**.
@@ -1315,9 +1317,24 @@ final class NotchController: NSObject {
             // A press-and-hold opens the island under the pointer, so its release lands on the open panel.
             pressOnTab = isTabWindow(event.window)
             if pressOnTab { send(.pressBegan) }
-        } else if pressOnTab {
+            pressOnPreview = settings.click && isPanelWindow(event.window) && interactionState.stage.showsPanel
+                && !interactionState.pinned && !closing
+            return
+        }
+        if pressOnTab {
             pressOnTab = false
             send(.pressEnded)
+        }
+        if pressOnPreview {
+            pressOnPreview = false
+            // **Expand and pin on click** covers the open preview too: a click anywhere on it keeps it open, like a
+            // click on the closed tab. It runs after the click reaches its button, which may already have pinned or
+            // closed the panel, so nothing toggles twice.
+            Task { @MainActor [weak self] in
+                guard let self, self.running, self.interactionState.stage.showsPanel, !self.interactionState.pinned,
+                      !self.closing else { return }
+                self.setPinned(true)
+            }
         }
     }
 

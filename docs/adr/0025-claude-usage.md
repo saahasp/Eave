@@ -2,6 +2,8 @@
 
 Accepted December 25, 2026, for Eave 2.6 · Notch Platform. Builds on [0020](0020-agent-activity-api.md), whose Agents module shows the runs, and [0017](0017-notch-platform.md) for module and settings structure.
 
+Partly superseded by [0032](0032-agent-usage-codex-and-connect.md) on December 26, 2026: the opt-in switch is replaced by one-click Connect and Disconnect buttons, Codex is read too, the ledger keeps this month and the last 30 days instead of this week, and the module refreshes every 20 seconds while it's open. What's read from Claude Code's logs, the incremental reading, the bookmark and the cost estimate below still apply.
+
 ## Context
 
 People who run Claude Code all day want to see roughly how much they're using: today's and this week's tokens, with a cost figure for scale. Claude Code already writes every API response's token counts to its session logs, `~/.claude/projects/<project>/<session>.jsonl`, plus subagent logs in `<session>/subagents/*.jsonl`. Atoll's equivalent feature also reads other apps' Keychain items and OAuth tokens to call quota endpoints. Eave won't do that.

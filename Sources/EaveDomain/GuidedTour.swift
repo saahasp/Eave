@@ -2,11 +2,35 @@ import CoreGraphics
 import Foundation
 
 // Guided tour (ADR 0030): the step plan, auto-advance rules and coach-mark geometry. Everything here is pure; the app
-// resolves targets from the live notch and draws the overlay (Sources/Eave/GuidedTour*.swift).
+// resolves targets from the live notch, drives the notch for steps that show it, and draws the overlay
+// (Sources/Eave/GuidedTour*.swift).
 
-/// One stop on the tour, in order.
-public enum GuidedTourStep: String, CaseIterable, Sendable {
-    case notch, pin, modules, activities, commandBar, menuBar, done
+/// One stop on the tour. Module steps carry the module's identifier (`NotchModule.rawValue`, such as "Tasks").
+public enum GuidedTourStep: Hashable, Sendable {
+    case notch, pin
+    case module(String)
+    case pinButton, settingsButton, collapse, activities, commandBar, menuBar, settings, done
+
+    /// The section's place in the tour, for replanning. Every module step shares one.
+    public var rank: Int {
+        switch self {
+        case .notch: 0
+        case .pin: 1
+        case .module: 2
+        case .pinButton: 3
+        case .settingsButton: 4
+        case .collapse: 5
+        case .activities: 6
+        case .commandBar: 7
+        case .menuBar: 8
+        case .settings: 9
+        case .done: 10
+        }
+    }
+
+    public var module: String? {
+        if case let .module(module) = self { module } else { nil }
+    }
 }
 
 /// How the notch can be shown on this Mac right now, which decides the plan.
@@ -30,8 +54,14 @@ public enum GuidedTourTarget: Equatable, Sendable {
     case housing
     /// The floating tab below the menu bar on a display without a housing.
     case floatingTab
+    /// The whole open panel. Falls back to the housing while the panel is closed.
+    case panel
     /// The open panel's module strip. Falls back to the housing while the panel is closed.
     case moduleStrip
+    /// One module's icon in the open panel's strip, by identifier.
+    case tab(String)
+    /// The open panel's pin, settings and collapse buttons.
+    case pinButton, settingsButton, collapseButton
     /// The island's ears beside the housing, or the floating tab.
     case ears
     /// The trailing part of the menu bar, where status items live (or the Eave item itself when it can be found).
@@ -40,25 +70,50 @@ public enum GuidedTourTarget: Equatable, Sendable {
     case none
 }
 
-/// What moves a step on by itself. `manual` waits for Next.
+/// What moves a step on by itself. `manual` waits for Next. Module steps also follow a click on another tab.
 public enum GuidedTourTrigger: Equatable, Sendable {
-    case notchOpens, pinned, moduleChanges, commandBarOpens, manual
+    case notchOpens, pinned, notchCloses, commandBarOpens, manual
 }
 
 /// A button a card can offer besides Back and Next.
 public enum GuidedTourAction: Equatable, Sendable {
-    case turnOnNotch, openCommandBar, openToday
+    /// Sets the notch on, the only setting the tour ever changes, and only on this button.
+    case turnOnNotch
+    /// Does the step's gesture for the person: opens the notch, or pins it.
+    case showMe
+    case openCommandBar, openToday
 
     public var title: String {
         switch self {
         case .turnOnNotch: "Turn On Notch"
+        case .showMe: "Show Me"
         case .openCommandBar: "Open It for Me"
         case .openToday: "Open Today"
         }
     }
 }
 
-/// One step's card: its words, target, trigger and optional action.
+/// What the notch should be doing while a step shows. The app applies it whenever a step appears, and puts the notch
+/// back as it found it when the tour ends.
+public enum GuidedTourNotchNeed: Equatable, Sendable {
+    /// Leave it to the person.
+    case any
+    /// Open and pinned, showing `module` (nil keeps whichever module shows, or the landing module).
+    case open(module: String?)
+    /// Closed, so the ears and the menu bar are in view.
+    case closed
+}
+
+/// A small picture the card draws above its buttons.
+public enum GuidedTourIllustration: Equatable, Sendable {
+    case none
+    /// The command bar shortcut's keys as keycaps.
+    case keys([String])
+    /// A closed notch growing ears with a timer, so the step shows a live activity even when none is running.
+    case liveActivity(island: Bool)
+}
+
+/// One step's card: its words, target, trigger, optional action and what the notch should do.
 public struct GuidedTourCard: Equatable, Sendable {
     public let step: GuidedTourStep
     public let title: String
@@ -68,12 +123,17 @@ public struct GuidedTourCard: Equatable, Sendable {
     public let target: GuidedTourTarget
     public let trigger: GuidedTourTrigger
     public let action: GuidedTourAction?
+    public let notch: GuidedTourNotchNeed
+    public let illustration: GuidedTourIllustration
+
     /// The command bar shortcut's keys, for the keycap illustration. Empty for other steps.
-    public let keys: [String]
+    public var keys: [String] {
+        if case let .keys(keys) = illustration { keys } else { [] }
+    }
 
     public init(step: GuidedTourStep, title: String, message: String, hint: String? = nil,
                 target: GuidedTourTarget, trigger: GuidedTourTrigger = .manual, action: GuidedTourAction? = nil,
-                keys: [String] = []) {
+                notch: GuidedTourNotchNeed = .any, illustration: GuidedTourIllustration = .none) {
         self.step = step
         self.title = title
         self.message = message
@@ -81,13 +141,60 @@ public struct GuidedTourCard: Equatable, Sendable {
         self.target = target
         self.trigger = trigger
         self.action = action
-        self.keys = keys
+        self.notch = notch
+        self.illustration = illustration
+    }
+}
+
+/// What the plan depends on: the surface, the shortcut, the visible modules and the person's notch settings.
+public struct GuidedTourOptions: Equatable, Sendable {
+    public var surface: GuidedTourSurface
+    /// The command bar shortcut's title, nil when it is turned off.
+    public var shortcut: String?
+    /// The modules in the open notch's strip, in order (`NotchModule.rawValue`).
+    public var modules: [String]
+    /// **Expand on hover**.
+    public var hover: Bool
+    /// **Expand and pin on click**.
+    public var click: Bool
+    /// **Swipe and scroll gestures**.
+    public var gestures: Bool
+    /// **Press and hold to expand**.
+    public var pressAndHold: Bool
+
+    public init(surface: GuidedTourSurface, shortcut: String?, modules: [String] = [], hover: Bool = true,
+                click: Bool = true, gestures: Bool = true, pressAndHold: Bool = true) {
+        self.surface = surface
+        self.shortcut = shortcut
+        self.modules = modules
+        self.hover = hover
+        self.click = click
+        self.gestures = gestures
+        self.pressAndHold = pressAndHold
     }
 }
 
 public enum GuidedTourPlan {
     /// The safety timeout: with no step change or button press for this long, the tour ends by itself.
     public static let idleTimeout: TimeInterval = 240
+
+    /// Modules the tour never opens by itself: Camera turns the camera on, so the person picks it.
+    public static let notOpenedByTour: Set<String> = ["Camera"]
+
+    /// One plain sentence per module, by identifier.
+    public static let moduleBlurbs: [String: String] = [
+        "Focus": "Start a focus timer and see how long is left.",
+        "Tasks": "See what’s due and check things off.",
+        "Calendar": "See what’s coming up today.",
+        "Countdowns": "Count down to the days that matter.",
+        "Music": "Play, pause and skip whatever’s playing.",
+        "Camera": "A quick mirror before a call. The camera is on only while this is open.",
+        "Shelf": "Drop files here to keep them handy for later.",
+        "Clipboard": "Find something you copied earlier.",
+        "Notes": "Jot down a quick note.",
+        "System": "Check your battery, memory and other stats.",
+        "Agents": "Follow what your coding agents are doing.",
+    ]
 
     /// Splits a shortcut title such as "⌃⌥Space" into keycaps: one per modifier glyph, then the key.
     public static func keys(forShortcut title: String) -> [String] {
@@ -102,53 +209,73 @@ public enum GuidedTourPlan {
         return keys
     }
 
-    /// The cards for `surface`. `shortcut` is the command bar shortcut's title, nil when it is turned off.
-    /// The `.off` plan skips the steps that need a visible notch and starts by offering to turn it on.
-    public static func cards(surface: GuidedTourSurface, shortcut: String?) -> [GuidedTourCard] {
+    /// The cards for `surface` with every module and the default notch settings.
+    public static func cards(surface: GuidedTourSurface, shortcut: String?, modules: [String] = []) -> [GuidedTourCard] {
+        cards(GuidedTourOptions(surface: surface, shortcut: shortcut, modules: modules))
+    }
+
+    /// The cards for `options`. The `.off` plan skips the steps that need a visible notch and starts by offering to
+    /// turn it on. Every gesture step also offers Show Me or Next, so nobody is stuck on a step they can't do.
+    public static func cards(_ options: GuidedTourOptions) -> [GuidedTourCard] {
+        let surface = options.surface
+        let island = surface == .island
+        let thing = island ? "notch" : "tab"
         var cards: [GuidedTourCard] = []
         switch surface {
-        case .island:
+        case .island, .floating:
+            cards.append(openCard(options, thing: thing))
+            if options.hover || !options.click {
+                // With hover off and click on, the click that opens the notch also pins it, so there's nothing to pin.
+                cards.append(options.click
+                    ? GuidedTourCard(
+                        step: .pin, title: "Click to keep it open",
+                        message: "A preview closes when you move away. Click anywhere on the open \(thing) to keep it open.",
+                        hint: "Click the open \(thing)", target: .panel, trigger: .pinned, action: .showMe)
+                    : GuidedTourCard(
+                        step: .pin, title: "Pin it to keep it open",
+                        message: "A preview closes when you move away. Click the pin at the top right to keep it open.",
+                        hint: "Click the pin", target: .pinButton, trigger: .pinned, action: .showMe))
+            }
+            for (position, module) in options.modules.enumerated() {
+                let blurb = moduleBlurbs[module] ?? "One of your modules."
+                let opens = !notOpenedByTour.contains(module)
+                let message = position == 0
+                    ? "Each icon up here is a module. \(blurb) Click any icon to jump to it, or press Next."
+                    : opens ? blurb : "\(blurb) Click its icon to try it."
+                cards.append(GuidedTourCard(
+                    step: .module(module), title: module, message: message, target: .tab(module),
+                    notch: .open(module: opens ? module : nil)))
+            }
             cards.append(GuidedTourCard(
-                step: .notch, title: "This is your notch",
-                message: "Eave lives around the camera. Move your pointer here to open it.",
-                hint: "Move your pointer onto the notch", target: .housing, trigger: .notchOpens))
+                step: .pinButton, title: "The pin",
+                message: "It’s filled while the notch is pinned. Click it to let the notch close when you move away.",
+                target: .pinButton, notch: .open(module: nil)))
             cards.append(GuidedTourCard(
-                step: .pin, title: "Click to keep it open",
-                message: "A hover preview closes when you move away. Click the notch to pin it open, and click again to close it.",
-                hint: "Click the notch", target: .housing, trigger: .pinned))
-        case .floating:
+                step: .settingsButton, title: "Notch settings",
+                message: "Choose modules, hover and click behavior, and how the notch looks.",
+                target: .settingsButton, notch: .open(module: nil)))
             cards.append(GuidedTourCard(
-                step: .notch, title: "Your notch, floating",
-                message: "This display has no camera housing, so Eave floats just below the menu bar. Move your pointer onto it to open it.",
-                hint: "Move your pointer onto the tab", target: .floatingTab, trigger: .notchOpens))
+                step: .collapse, title: "Close it",
+                message: "Click the up arrow at the top right to close the \(thing). Moving away closes it too once it isn’t pinned.",
+                hint: "Click the up arrow", target: .collapseButton, trigger: .notchCloses, notch: .open(module: nil)))
             cards.append(GuidedTourCard(
-                step: .pin, title: "Click to keep it open",
-                message: "A hover preview closes when you move away. Click the tab to pin it open, and click again to close it.",
-                hint: "Click the tab", target: .floatingTab, trigger: .pinned))
+                step: .activities, title: "Live activities",
+                message: island
+                    ? "When something is going on, like a timer, a meeting soon or music, it shows beside the camera. Click it to jump there."
+                    : "When something is going on, like a timer, a meeting soon or music, it shows on the tab. Click it to jump there.",
+                target: .ears, notch: .closed, illustration: .liveActivity(island: island)))
         case .off:
             cards.append(GuidedTourCard(
                 step: .notch, title: "Turn on the notch",
                 message: "Turn it on to see Eave at the top of your screen. On a Mac without a notch, it floats just below the menu bar.",
                 target: .none, action: .turnOnNotch))
         }
-        if surface != .off {
-            cards.append(GuidedTourCard(
-                step: .modules, title: "Switch modules",
-                message: "Each tab is a module: Focus, Tasks, Calendar, Music and more. Click a tab, scroll sideways, or press ⌘1–9 while it’s open.",
-                hint: "Pick another tab in the notch", target: .moduleStrip, trigger: .moduleChanges))
-            cards.append(GuidedTourCard(
-                step: .activities, title: "Live activities",
-                message: surface == .island
-                    ? "While something is happening the notch grows ears beside the camera: a timer ring, your next meeting, battery time left, or what’s playing."
-                    : "While something is happening the tab shows it: a timer ring, your next meeting, battery time left, or what’s playing.",
-                target: .ears))
-        }
-        if let shortcut {
+        if let shortcut = options.shortcut {
             cards.append(GuidedTourCard(
                 step: .commandBar, title: "The command bar",
                 message: "Press \(shortcut) from any app to add a task, start a timer or jump anywhere in Eave.",
                 hint: "Press \(shortcut)", target: .none, trigger: .commandBarOpens, action: .openCommandBar,
-                keys: keys(forShortcut: shortcut)))
+                illustration: .keys(keys(forShortcut: shortcut))))
         } else {
             cards.append(GuidedTourCard(
                 step: .commandBar, title: "The command bar",
@@ -156,14 +283,47 @@ public enum GuidedTourPlan {
                 target: .none, trigger: .commandBarOpens, action: .openCommandBar))
         }
         cards.append(GuidedTourCard(
-            step: .menuBar, title: "Menu bar and Today",
-            message: "Look for the Eave icon in your menu bar: your timer, what’s next and what’s due. Open Eave from it for the Today window and your whole day.",
+            step: .menuBar, title: "Eave in the menu bar",
+            message: "This icon shows your timer and what’s next. Click it for your day at a glance and the Today window.",
             target: .menuBar, action: .openToday))
         cards.append(GuidedTourCard(
-            step: .done, title: "You’re ready",
-            message: "That’s the tour. Run it again any time from Help → Take the Tour or the Eave menu bar icon.",
+            step: .settings, title: "Settings",
+            message: "Click the Eave icon and choose Settings, or press ⌘, while Eave is in front.",
+            target: .menuBar))
+        cards.append(GuidedTourCard(
+            step: .done, title: "You’re all set",
+            message: "Run the tour again any time from Help → Take the Tour or the Eave menu bar icon.",
             target: .none))
         return cards
+    }
+
+    /// The first card: how this person opens the notch, from their hover and click settings.
+    private static func openCard(_ options: GuidedTourOptions, thing: String) -> GuidedTourCard {
+        let title = options.surface == .island ? "This is your notch" : "Your notch, floating"
+        let lead = options.surface == .island
+            ? "Eave lives around the camera."
+            : "This display has no camera housing, so Eave floats below the menu bar."
+        let message: String
+        let hint: String
+        if options.hover {
+            message = "\(lead) Move your pointer onto it to open it."
+            hint = "Move your pointer onto the \(thing)"
+        } else if options.click {
+            message = "\(lead) Click it to open it. It stays open until you click it again."
+            hint = "Click the \(thing)"
+        } else if options.gestures {
+            message = "\(lead) Swipe down on it with two fingers to open it."
+            hint = "Swipe down on the \(thing)"
+        } else if options.pressAndHold {
+            message = "\(lead) Press and hold it to open it."
+            hint = "Press and hold the \(thing)"
+        } else {
+            message = "\(lead) Press Show Me to open it."
+            hint = "Press Show Me"
+        }
+        return GuidedTourCard(step: .notch, title: title, message: message, hint: hint,
+                              target: options.surface == .island ? .housing : .floatingTab, trigger: .notchOpens,
+                              action: .showMe)
     }
 }
 
@@ -189,15 +349,16 @@ public enum GuidedTourEnding: Equatable, Sendable {
 }
 
 /// The tour's progress: which card shows, and whether its trigger has fired. A trigger fires on a change the person
-/// makes after the step appears, never on the state the step found: a step that opens on an already pinned notch
-/// waits for it to be unpinned and pinned again, or for Next.
+/// makes after the step appears, never on the state the step found. When a step completes by itself and the next
+/// step's condition already holds (one click opened and pinned the notch), that step is passed over too. On a module
+/// step, clicking another module's tab jumps to that module's step.
 public struct GuidedTourState: Equatable, Sendable {
     public private(set) var cards: [GuidedTourCard]
     public private(set) var index = 0
     public private(set) var ending: GuidedTourEnding?
     /// The trigger's condition has been false since the step appeared, so it may fire.
     private var armed = false
-    /// The module the step first saw open, for `moduleChanges`.
+    /// The module last seen open, for following tab clicks on module steps.
     private var referenceModule: String?
 
     public init(cards: [GuidedTourCard], signals: GuidedTourSignals) {
@@ -210,6 +371,11 @@ public struct GuidedTourState: Equatable, Sendable {
     public var isFirst: Bool { index == 0 }
     public var isLast: Bool { index == cards.count - 1 }
     public var isRunning: Bool { ending == nil }
+
+    /// Whether the card should still show its hint: its trigger hasn't fired and its condition doesn't hold.
+    public func waiting(_ signals: GuidedTourSignals) -> Bool {
+        card.trigger != .manual && !Self.holds(card.trigger, signals)
+    }
 
     /// Moves on, or finishes after the last card. Returns false once the tour has ended.
     @discardableResult
@@ -240,52 +406,62 @@ public struct GuidedTourState: Equatable, Sendable {
     @discardableResult
     public mutating func observe(_ signals: GuidedTourSignals) -> Bool {
         guard isRunning else { return false }
-        let fired: Bool
-        switch card.trigger {
-        case .manual:
-            fired = false
-        case .notchOpens:
-            fired = arm(signals.notchOpen)
-        case .pinned:
-            fired = arm(signals.pinned)
-        case .commandBarOpens:
-            fired = arm(signals.commandBarOpen)
-        case .moduleChanges:
-            if let module = signals.module {
-                if let reference = referenceModule { fired = module != reference } else {
-                    referenceModule = module
-                    fired = false
-                }
-            } else {
-                fired = false
+        if signals.module != referenceModule {
+            let previous = referenceModule
+            referenceModule = signals.module
+            // A click on another tab during the module steps jumps to that tab's step. Opening the notch from closed
+            // isn't a tab click, so it never jumps.
+            if previous != nil, let module = signals.module, card.step.module != nil, card.step.module != module,
+               let target = cards.firstIndex(where: { $0.step == .module(module) }) {
+                index = target
+                enter(signals)
+                return true
             }
         }
+        let fired: Bool = switch card.trigger {
+        case .manual: false
+        case .notchOpens: arm(signals.notchOpen)
+        case .pinned: arm(signals.pinned)
+        case .notchCloses: arm(!signals.notchOpen)
+        case .commandBarOpens: arm(signals.commandBarOpen)
+        }
         guard fired else { return false }
-        return next(signals)
+        let moved = next(signals)
+        // One gesture can finish the next step too, such as a click that opened the notch pinned.
+        while moved, isRunning, !isLast, card.trigger != .manual, Self.holds(card.trigger, signals) {
+            next(signals)
+        }
+        return moved
     }
 
-    /// Swaps in a new plan (the notch was turned on, or a display changed), keeping the current step when the new plan
-    /// has it, else the nearest step after it.
+    /// Swaps in a new plan (the notch was turned on, a module was shown or hidden, a display changed), keeping the
+    /// current step when the new plan has it, else the first one that came after it.
     public mutating func replan(_ cards: [GuidedTourCard], signals: GuidedTourSignals) {
         guard !cards.isEmpty, isRunning, cards != self.cards else { return }
         let current = card.step
-        let order = GuidedTourStep.allCases
-        let position = order.firstIndex(of: current) ?? 0
+        let later = Set(self.cards[(index + 1)...].map(\.step))
         let next = cards.firstIndex { $0.step == current }
-            ?? cards.firstIndex { (order.firstIndex(of: $0.step) ?? 0) > position }
+            ?? cards.firstIndex { later.contains($0.step) || $0.step.rank > current.rank }
             ?? cards.count - 1
+        let same = cards[next] == card
         self.cards = cards
         index = next
-        enter(signals)
+        // The same card keeps its armed trigger, so a replan never swallows a gesture in progress.
+        if !same { enter(signals) }
     }
 
     private mutating func enter(_ signals: GuidedTourSignals) {
         referenceModule = signals.module
-        armed = switch card.trigger {
-        case .notchOpens: !signals.notchOpen
-        case .pinned: !signals.pinned
-        case .commandBarOpens: !signals.commandBarOpen
-        case .moduleChanges, .manual: false
+        armed = card.trigger != .manual && !Self.holds(card.trigger, signals)
+    }
+
+    private static func holds(_ trigger: GuidedTourTrigger, _ signals: GuidedTourSignals) -> Bool {
+        switch trigger {
+        case .notchOpens: signals.notchOpen
+        case .pinned: signals.pinned
+        case .notchCloses: !signals.notchOpen
+        case .commandBarOpens: signals.commandBarOpen
+        case .manual: false
         }
     }
 
@@ -296,6 +472,72 @@ public struct GuidedTourState: Equatable, Sendable {
             return false
         }
         return armed
+    }
+}
+
+// MARK: Open panel header
+
+/// Where the open panel's module icons and its pin, settings and collapse buttons sit, so the tour can point at each.
+/// It mirrors the header layout in `NotchContent` (Sources/Eave/NotchContent.swift): tabs 26 points square and 14
+/// apart, 30-point buttons 4 apart, in the housing band's ears when they fit, else in a row below the band.
+public struct GuidedTourHeader: Equatable, Sendable {
+    public var tabs: [CGRect]
+    public var pin: CGRect
+    public var settings: CGRect
+    public var collapse: CGRect
+    /// The band and row that hold the tabs.
+    public var strip: CGRect
+
+    static let tabSize: CGFloat = 26
+    static let tabSpacing: CGFloat = 14
+    static let buttonSize: CGFloat = 30
+    static let buttonSpacing: CGFloat = 4
+    static let housingGap: CGFloat = 8
+    static let panelInset: CGFloat = 26
+    static let shoulder: CGFloat = 6
+    static let sectionSpacing: CGFloat = 8
+    static let floatingTop: CGFloat = 8
+
+    /// The header's rectangles in screen coordinates (bottom-left origin) for an open panel at `panel`.
+    /// `housingHeight` is 0 without a housing band. `extraButtons` counts the privacy button when it shows.
+    public static func layout(panel: CGRect, housingWidth: CGFloat, housingHeight: CGFloat, modules: Int,
+                              extraButtons: Int = 0) -> GuidedTourHeader {
+        let band = housingHeight > 0
+        let inset = panelInset - (band ? 0 : shoulder)
+        let count = CGFloat(max(1, modules))
+        let tabsWidth = count * tabSize + (count - 1) * tabSpacing
+        let buttonCount = CGFloat(3 + extraButtons)
+        let buttonsWidth = buttonCount * buttonSize + (buttonCount - 1) * buttonSpacing
+        let content = panel.width - 2 * inset
+        let ear = band ? (content - housingWidth) / 2 - housingGap : 0
+        let buttonsInBand = band && ear >= buttonsWidth
+        let tabsInBand = buttonsInBand && ear >= tabsWidth
+        let row = content - (buttonsInBand ? 0 : buttonsWidth + housingGap)
+        let spacing = tabsInBand || count < 2 ? tabSpacing
+            : min(tabSpacing, max(2, (row - count * tabSize) / (count - 1)))
+        let tabWidth = tabsInBand ? tabSize : max(18, min(tabSize, (row - (count - 1) * spacing) / count))
+
+        // In the panel's top-left space.
+        let rowTop = band ? housingHeight + sectionSpacing : floatingTop
+        let rowHeight = buttonsInBand ? tabSize : buttonSize
+        let tabTop = tabsInBand ? (housingHeight - tabSize) / 2 : rowTop + (rowHeight - tabSize) / 2
+        let buttonTop = buttonsInBand ? (housingHeight - buttonSize) / 2 : rowTop
+        var tabs: [CGRect] = []
+        for index in 0..<max(0, modules) {
+            tabs.append(CGRect(x: inset + CGFloat(index) * (tabWidth + spacing), y: tabTop, width: tabWidth,
+                               height: tabSize))
+        }
+        func button(_ fromTrailing: Int) -> CGRect {
+            let maxX = inset + content - CGFloat(fromTrailing) * (buttonSize + buttonSpacing)
+            return CGRect(x: maxX - buttonSize, y: buttonTop, width: buttonSize, height: buttonSize)
+        }
+        let stripBottom = tabsInBand ? housingHeight : rowTop + rowHeight
+        let strip = CGRect(x: 0, y: 0, width: panel.width, height: stripBottom + 4)
+        func screen(_ rect: CGRect) -> CGRect {
+            CGRect(x: panel.minX + rect.minX, y: panel.maxY - rect.maxY, width: rect.width, height: rect.height)
+        }
+        return GuidedTourHeader(tabs: tabs.map(screen), pin: screen(button(2)), settings: screen(button(1)),
+                                collapse: screen(button(0)), strip: screen(strip))
     }
 }
 

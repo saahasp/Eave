@@ -54,7 +54,7 @@ This pass makes the notch quicker to read for focus timers, deadlines, the next 
   - Already handled: changing module, collapse, hover exit, occlusion, Space or screen changes, sleep and screen sleep, session resign, settings that hide the module, and quit (`stop()` and `drain()`).
   - **Fixed: resigning active did not stop capture.** `NSApplication.didResignActiveNotification` now stops the camera, except while the system permission prompt is up, because the prompt itself can take activation.
   - **Fixed: a stopped camera with the module still open showed a "Starting camera…" spinner forever.** It now shows "Camera is off" with **Turn On Camera**, an explicit action. Hover still never selects the camera.
-  - Denied access now offers **Open Privacy Settings…**.
+  - Weather offers **Allow Location…** before macOS has asked, and **Open Location Settings…** after a denial.
 - **Off the main thread.** Device discovery (`AVCaptureDevice.DiscoverySession`, `default(for:)`) used to run on the main actor. It now runs on the capture queue together with configuration, `startRunning` and `stopRunning`. The main actor only receives a Sendable `Device` list.
 
 ## "+5 min" hook

@@ -119,6 +119,21 @@ stage="$work/stage"
 mkdir -p "$stage/.background"
 ditto "$app" "$stage/Eave.app"
 ln -s /Applications "$stage/Applications"
+# A double-click link to System Settings → Privacy & Security, scrolled to the Security section where macOS shows
+# Open Anyway after Eave's first blocked launch.
+allow_link="$stage/Allow Eave.webloc"
+cat > "$allow_link" <<'WEBLOC'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>URL</key>
+    <string>x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security</string>
+</dict>
+</plist>
+WEBLOC
+swift scripts/dmg-allow-link.swift "$allow_link" || echo "release: warning: the Allow Eave link keeps the default icon." >&2
+if setfile="$(xcrun --find SetFile 2>/dev/null)"; then "$setfile" -a E "$allow_link" || true; fi
 swift scripts/dmg-background.swift "$work/background.png" 1 "$version"
 swift scripts/dmg-background.swift "$work/background@2x.png" 2 "$version"
 tiffutil -cathidpicheck "$work/background.png" "$work/background@2x.png" -out "$stage/.background/background.tiff" >/dev/null
@@ -153,7 +168,7 @@ on run arguments
                 set current view of container window to icon view
                 set toolbar visible of container window to false
                 set statusbar visible of container window to false
-                set the bounds of container window to {200, 120, 840, 548}
+                set the bounds of container window to {200, 100, 840, 648}
                 set viewOptions to the icon view options of container window
                 set arrangement of viewOptions to not arranged
                 set icon size of viewOptions to 128
@@ -161,6 +176,7 @@ on run arguments
                 set background picture of viewOptions to file ".background:background.tiff"
                 set position of item "Eave.app" of container window to {170, 190}
                 set position of item "Applications" of container window to {470, 190}
+                set position of item "Allow Eave.webloc" of container window to {470, 400}
                 update without registering applications
                 delay 1
                 close

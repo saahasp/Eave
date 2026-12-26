@@ -1,11 +1,12 @@
 import Foundation
 
-// Claude Code usage (ADR 0025). Opt-in and off by default: reads the token counts Claude Code writes to its local
-// session logs (`~/.claude/projects/**/*.jsonl`) to show today's and this week's tokens and an estimated cost in the
-// Agents module. Read-only, incremental, and local: nothing leaves the Mac, nothing is logged, and only these fields of
-// assistant lines are decoded: `message.id`, `message.model`, `message.usage` token counts, `requestId` and
-// `timestamp`. Prompts, replies, tool results, paths and credentials are never kept. The app runs the scanner off the
-// main actor inside a security-scoped folder the person chose (ClaudeUsage.swift).
+// Coding-agent usage (ADR 0025, ADR 0032). Reads the token counts Claude Code and Codex write to their local session
+// logs (`~/.claude/projects/**/*.jsonl`, `~/.codex/sessions/**/rollout-*.jsonl`) to show today's, this week's and this
+// month's tokens, an estimated cost, and where the tokens went, in the Agents module. Read-only, incremental, and local:
+// nothing leaves the Mac, nothing is logged, and only token counts, model names, timestamps and a project display name
+// (one folder name) are kept. Prompts, replies, tool results, full paths and credentials are never kept. The app runs
+// the scanners off the main actor inside a security-scoped folder the person allowed (ClaudeUsage.swift). The Claude
+// Code format is in this file; Codex's is in CodexUsage.swift; tools, folder rules and project names in AgentUsage.swift.
 
 /// Token counts by billing class.
 public struct ClaudeTokenCounts: Equatable, Sendable {
@@ -38,7 +39,7 @@ public struct ClaudeTokenCounts: Equatable, Sendable {
     public static func += (lhs: inout Self, rhs: Self) { lhs = lhs + rhs }
 }
 
-/// One API response's usage, from one assistant line of a session log.
+/// One API response's usage, from one line of a Claude Code or Codex session log.
 public struct ClaudeUsageRecord: Equatable, Sendable {
     /// De-duplicates the several lines Claude Code writes for one response (one per content block, each repeating the
     /// same usage): the message ID with the request ID, or the file position for a line without either.
@@ -46,12 +47,16 @@ public struct ClaudeUsageRecord: Equatable, Sendable {
     public var model: String
     public var date: Date
     public var tokens: ClaudeTokenCounts
+    /// A display name for where the tokens were spent: one folder name, never a path (`UsageProjectName`).
+    public var project: String
 
-    public init(key: String, model: String, date: Date, tokens: ClaudeTokenCounts) {
+    public init(key: String, model: String, date: Date, tokens: ClaudeTokenCounts,
+                project: String = UsageProjectName.other) {
         self.key = key
         self.model = model
         self.date = date
         self.tokens = tokens
+        self.project = project
     }
 }
 
@@ -131,9 +136,10 @@ public enum ClaudeUsageParser {
     }
 }
 
-/// Anthropic's first-party list prices in US dollars per million tokens, as a local table. An estimate only: Claude
-/// Code subscriptions, Amazon Bedrock, Google Vertex AI and negotiated rates bill differently, and prices change.
-/// Recorded December 2026 (ADR 0025).
+/// List prices in US dollars per million tokens, as one local table for every tool (Anthropic for Claude Code, OpenAI
+/// for Codex). An estimate only: subscriptions, Amazon Bedrock, Google Vertex AI, ChatGPT plans and negotiated rates
+/// bill differently, and prices change. Recorded December 2026 (ADR 0025, ADR 0032). A model the table doesn't know is
+/// counted in tokens and left out of the cost.
 public struct ClaudeModelPrice: Equatable, Sendable {
     public var input: Double
     public var output: Double
@@ -141,7 +147,7 @@ public struct ClaudeModelPrice: Equatable, Sendable {
     public var cacheWrite1h: Double
     public var cacheRead: Double
 
-    /// Cache writes are 1.25× input for 5 minutes and 2× for an hour; reads vary by model.
+    /// Anthropic: cache writes are 1.25× input for 5 minutes and 2× for an hour; reads vary by model.
     public init(input: Double, output: Double, cacheRead: Double) {
         self.input = input
         self.output = output
@@ -150,10 +156,18 @@ public struct ClaudeModelPrice: Equatable, Sendable {
         self.cacheRead = cacheRead
     }
 
+    /// OpenAI: cached input is discounted, and there's no separate charge for writing the cache.
+    public static func openAI(input: Double, output: Double, cachedInput: Double) -> ClaudeModelPrice {
+        var price = ClaudeModelPrice(input: input, output: output, cacheRead: cachedInput)
+        price.cacheWrite5m = input
+        price.cacheWrite1h = input
+        return price
+    }
+
     public static let recorded = "December 2026"
 
-    /// Most specific first: the first family whose name appears in the model ID wins, so "opus-5-5" is matched before
-    /// "opus-5". Model IDs from Bedrock or Vertex ("us.anthropic.claude-…", "bedrock-claude-…") match too.
+    /// Claude models, most specific first: the first family whose name appears in the model ID wins, so "opus-5-5" is
+    /// matched before "opus-5". Model IDs from Bedrock or Vertex ("us.anthropic.claude-…", "bedrock-claude-…") match too.
     static let table: [(family: String, price: ClaudeModelPrice)] = [
         ("fable-5-2", .init(input: 8, output: 40, cacheRead: 0.20)),
         ("mythos-5-2", .init(input: 8, output: 40, cacheRead: 0.20)),
@@ -179,10 +193,43 @@ public struct ClaudeModelPrice: Equatable, Sendable {
         ("haiku-3-5", .init(input: 0.80, output: 4, cacheRead: 0.08)),
     ]
 
-    /// The price for a model ID, or nil for one the table doesn't know.
+    /// OpenAI models Codex runs. Matched as a whole family, not a substring, so "gpt-5" prices "gpt-5" and a dated
+    /// "gpt-5-2025-08-07" but not "gpt-5-3-codex", which the table doesn't know and leaves unpriced.
+    static let openAITable: [(family: String, price: ClaudeModelPrice)] = [
+        ("gpt-5-2-codex", .openAI(input: 1.75, output: 14, cachedInput: 0.175)),
+        ("gpt-5-2", .openAI(input: 1.75, output: 14, cachedInput: 0.175)),
+        ("gpt-5-1-codex-max", .openAI(input: 1.25, output: 10, cachedInput: 0.125)),
+        ("gpt-5-1-codex-mini", .openAI(input: 0.25, output: 2, cachedInput: 0.025)),
+        ("gpt-5-1-codex", .openAI(input: 1.25, output: 10, cachedInput: 0.125)),
+        ("gpt-5-1", .openAI(input: 1.25, output: 10, cachedInput: 0.125)),
+        ("gpt-5-codex-mini", .openAI(input: 0.25, output: 2, cachedInput: 0.025)),
+        ("gpt-5-codex", .openAI(input: 1.25, output: 10, cachedInput: 0.125)),
+        ("gpt-5-mini", .openAI(input: 0.25, output: 2, cachedInput: 0.025)),
+        ("gpt-5-nano", .openAI(input: 0.05, output: 0.40, cachedInput: 0.005)),
+        ("gpt-5", .openAI(input: 1.25, output: 10, cachedInput: 0.125)),
+        ("gpt-4-1-mini", .openAI(input: 0.40, output: 1.60, cachedInput: 0.10)),
+        ("gpt-4-1", .openAI(input: 2, output: 8, cachedInput: 0.50)),
+        ("o4-mini", .openAI(input: 1.10, output: 4.40, cachedInput: 0.275)),
+        ("o3-mini", .openAI(input: 1.10, output: 4.40, cachedInput: 0.55)),
+        ("o3", .openAI(input: 2, output: 8, cachedInput: 0.50)),
+        ("codex-mini-latest", .openAI(input: 1.50, output: 6, cachedInput: 0.375)),
+    ]
+
+    /// The price for a model ID, or nil for one the tables don't know.
     public static func price(for model: String) -> ClaudeModelPrice? {
         let id = model.lowercased().replacingOccurrences(of: ".", with: "-")
-        return table.first { id.contains($0.family) }?.price
+        if let claude = table.first(where: { id.contains($0.family) }) { return claude.price }
+        // An optional provider prefix ("openai/gpt-5"), then the family, then nothing or a non-version suffix.
+        let bare = id.split(separator: "/").last.map(String.init) ?? id
+        return openAITable.first { entry in
+            guard bare.hasPrefix(entry.family) else { return false }
+            let rest = bare.dropFirst(entry.family.count)
+            if rest.isEmpty { return true }
+            guard rest.first == "-" else { return false }
+            let next = rest.dropFirst().prefix { $0 != "-" }
+            // "-2025-08-07" (a dated snapshot) or "-latest" keep the family; "-3-codex" is a newer model.
+            return next.allSatisfy(\.isNumber) ? next.count == 4 : true
+        }?.price
     }
 
     /// The estimated cost in dollars.
@@ -208,13 +255,38 @@ public struct ClaudeUsageTotals: Equatable, Sendable {
         self.responses = responses
     }
 
-    mutating func add(_ record: ClaudeUsageRecord) {
+    /// True when some of the tokens have a price, so a cost is worth showing.
+    public var hasCost: Bool { tokens.total > unpricedTokens }
+
+    mutating func add(_ record: ClaudeUsageRecord, cost recordCost: Double?) {
         tokens += record.tokens
         responses += 1
-        if let price = ClaudeModelPrice.price(for: record.model) {
-            cost += price.cost(record.tokens)
-        } else {
-            unpricedTokens += record.tokens.total
+        if let recordCost { cost += recordCost } else { unpricedTokens += record.tokens.total }
+    }
+
+    public static func + (lhs: Self, rhs: Self) -> Self {
+        Self(tokens: lhs.tokens + rhs.tokens, cost: lhs.cost + rhs.cost,
+             unpricedTokens: lhs.unpricedTokens + rhs.unpricedTokens, responses: lhs.responses + rhs.responses)
+    }
+}
+
+/// The periods the Agents module reports.
+public enum UsagePeriod: String, CaseIterable, Sendable {
+    case today, week, month
+
+    public var title: String {
+        switch self {
+        case .today: "Today"
+        case .week: "This week"
+        case .month: "This month"
+        }
+    }
+
+    public var shortTitle: String {
+        switch self {
+        case .today: "Today"
+        case .week: "Week"
+        case .month: "Month"
         }
     }
 }
@@ -222,30 +294,146 @@ public struct ClaudeUsageTotals: Equatable, Sendable {
 public struct ClaudeUsageSummary: Equatable, Sendable {
     public var today: ClaudeUsageTotals
     public var week: ClaudeUsageTotals
-    /// This week's models, most tokens first.
-    public var models: [ModelShare]
+    public var month: ClaudeUsageTotals
+    /// The last `dayCount` calendar days, oldest first, ending today.
+    public var days: [Day]
+    /// Where each period's tokens went.
+    public var breakdowns: [UsagePeriod: Breakdown]
     public var weekStart: Date
+    public var monthStart: Date
 
-    public struct ModelShare: Equatable, Sendable {
-        public var model: String
+    public static let dayCount = 30
+
+    /// A name (a model or a project) and its totals.
+    public struct Share: Equatable, Sendable {
+        public var name: String
         public var totals: ClaudeUsageTotals
 
-        public init(model: String, totals: ClaudeUsageTotals) {
-            self.model = model
+        public init(name: String, totals: ClaudeUsageTotals) {
+            self.name = name
             self.totals = totals
         }
     }
 
-    public init(today: ClaudeUsageTotals = .init(), week: ClaudeUsageTotals = .init(), models: [ModelShare] = [],
-                weekStart: Date = .distantPast) {
+    public struct Breakdown: Equatable, Sendable {
+        /// Most tokens first.
+        public var models: [Share]
+        /// Most tokens first.
+        public var projects: [Share]
+
+        public init(models: [Share] = [], projects: [Share] = []) {
+            self.models = models
+            self.projects = projects
+        }
+    }
+
+    public struct Day: Equatable, Sendable {
+        public var start: Date
+        public var totals: ClaudeUsageTotals
+
+        public init(start: Date, totals: ClaudeUsageTotals = .init()) {
+            self.start = start
+            self.totals = totals
+        }
+    }
+
+    public init(today: ClaudeUsageTotals = .init(), week: ClaudeUsageTotals = .init(),
+                month: ClaudeUsageTotals = .init(), days: [Day] = [], breakdowns: [UsagePeriod: Breakdown] = [:],
+                weekStart: Date = .distantPast, monthStart: Date = .distantPast) {
         self.today = today
         self.week = week
-        self.models = models
+        self.month = month
+        self.days = days
+        self.breakdowns = breakdowns
         self.weekStart = weekStart
+        self.monthStart = monthStart
+    }
+
+    public func totals(_ period: UsagePeriod) -> ClaudeUsageTotals {
+        switch period {
+        case .today: today
+        case .week: week
+        case .month: month
+        }
+    }
+
+    public func breakdown(_ period: UsagePeriod) -> Breakdown { breakdowns[period] ?? .init() }
+
+    /// The last `count` days, oldest first.
+    public func recentDays(_ count: Int) -> [Day] { Array(days.suffix(count)) }
+
+    /// Totals for `records` at `now`. Records later than a few minutes past `now` (a skewed clock) are left out.
+    public static func make(_ records: some Sequence<ClaudeUsageRecord>, now: Date, calendar: Calendar) -> Self {
+        let weekStart = ClaudeUsageWindow.weekStart(now, calendar: calendar)
+        let monthStart = ClaudeUsageWindow.monthStart(now, calendar: calendar)
+        let dayStart = calendar.startOfDay(for: now)
+        let dayStarts = ClaudeUsageWindow.dayStarts(endingAt: now, count: dayCount, calendar: calendar)
+        let earliest = min(weekStart, monthStart, dayStarts.first ?? dayStart)
+        var summary = Self(days: dayStarts.map { Day(start: $0) }, weekStart: weekStart, monthStart: monthStart)
+        var models: [UsagePeriod: [String: ClaudeUsageTotals]] = [:]
+        var projects: [UsagePeriod: [String: ClaudeUsageTotals]] = [:]
+        let latest = now.addingTimeInterval(300)
+        for record in records where record.date >= earliest && record.date <= latest {
+            let cost = ClaudeModelPrice.price(for: record.model)?.cost(record.tokens)
+            var periods: [UsagePeriod] = []
+            if record.date >= monthStart { periods.append(.month) }
+            if record.date >= weekStart { periods.append(.week) }
+            if record.date >= dayStart { periods.append(.today) }
+            for period in periods {
+                switch period {
+                case .today: summary.today.add(record, cost: cost)
+                case .week: summary.week.add(record, cost: cost)
+                case .month: summary.month.add(record, cost: cost)
+                }
+                models[period, default: [:]][record.model, default: .init()].add(record, cost: cost)
+                projects[period, default: [:]][record.project, default: .init()].add(record, cost: cost)
+            }
+            // The last day starting at or before the record.
+            if let index = dayStarts.lastIndex(where: { $0 <= record.date }) {
+                summary.days[index].totals.add(record, cost: cost)
+            }
+        }
+        for period in UsagePeriod.allCases {
+            summary.breakdowns[period] = Breakdown(models: ranked(models[period] ?? [:]),
+                                                   projects: ranked(projects[period] ?? [:]))
+        }
+        return summary
+    }
+
+    /// Several tools' summaries at the same moment, added together.
+    public static func merged(_ summaries: [Self]) -> Self? {
+        guard var result = summaries.first else { return nil }
+        for other in summaries.dropFirst() {
+            result.today = result.today + other.today
+            result.week = result.week + other.week
+            result.month = result.month + other.month
+            if result.days.count == other.days.count {
+                for index in result.days.indices { result.days[index].totals = result.days[index].totals + other.days[index].totals }
+            }
+            for period in UsagePeriod.allCases {
+                let mine = result.breakdown(period)
+                let theirs = other.breakdown(period)
+                result.breakdowns[period] = Breakdown(models: merge(mine.models, theirs.models),
+                                                      projects: merge(mine.projects, theirs.projects))
+            }
+        }
+        return result
+    }
+
+    private static func merge(_ lhs: [Share], _ rhs: [Share]) -> [Share] {
+        var totals: [String: ClaudeUsageTotals] = [:]
+        for share in lhs + rhs { totals[share.name] = (totals[share.name] ?? .init()) + share.totals }
+        return ranked(totals)
+    }
+
+    private static func ranked(_ totals: [String: ClaudeUsageTotals]) -> [Share] {
+        totals.map { Share(name: $0.key, totals: $0.value) }
+            .sorted { $0.totals.tokens.total != $1.totals.tokens.total
+                ? $0.totals.tokens.total > $1.totals.tokens.total : $0.name < $1.name }
     }
 }
 
-/// The usage records inside the current week, de-duplicated by key.
+/// The usage records inside the retained window, de-duplicated by key.
 public struct ClaudeUsageLedger: Equatable, Sendable {
     public private(set) var records: [String: ClaudeUsageRecord] = [:]
 
@@ -264,20 +452,7 @@ public struct ClaudeUsageLedger: Equatable, Sendable {
     }
 
     public func summary(now: Date, calendar: Calendar) -> ClaudeUsageSummary {
-        let weekStart = ClaudeUsageWindow.weekStart(now, calendar: calendar)
-        let dayStart = calendar.startOfDay(for: now)
-        var today = ClaudeUsageTotals()
-        var week = ClaudeUsageTotals()
-        var models: [String: ClaudeUsageTotals] = [:]
-        for record in records.values where record.date >= weekStart && record.date <= now.addingTimeInterval(300) {
-            week.add(record)
-            models[record.model, default: .init()].add(record)
-            if record.date >= dayStart { today.add(record) }
-        }
-        let shares = models.map { ClaudeUsageSummary.ModelShare(model: $0.key, totals: $0.value) }
-            .sorted { $0.totals.tokens.total != $1.totals.tokens.total
-                ? $0.totals.tokens.total > $1.totals.tokens.total : $0.model < $1.model }
-        return ClaudeUsageSummary(today: today, week: week, models: shares, weekStart: weekStart)
+        ClaudeUsageSummary.make(records.values, now: now, calendar: calendar)
     }
 }
 
@@ -286,25 +461,112 @@ public enum ClaudeUsageWindow {
     public static func weekStart(_ date: Date, calendar: Calendar) -> Date {
         calendar.dateInterval(of: .weekOfYear, for: date)?.start ?? calendar.startOfDay(for: date)
     }
+
+    /// The start of the calendar month containing `date`.
+    public static func monthStart(_ date: Date, calendar: Calendar) -> Date {
+        calendar.dateInterval(of: .month, for: date)?.start ?? calendar.startOfDay(for: date)
+    }
+
+    /// The starts of the last `count` calendar days, oldest first, ending with today.
+    public static func dayStarts(endingAt date: Date, count: Int, calendar: Calendar) -> [Date] {
+        let today = calendar.startOfDay(for: date)
+        return (0..<max(1, count)).reversed().compactMap { calendar.date(byAdding: .day, value: -$0, to: today) }
+    }
+
+    /// The earliest moment any summary needs: this month, this week (which can start last month) and the last 30 days.
+    public static func retentionStart(_ date: Date, calendar: Calendar) -> Date {
+        let days = dayStarts(endingAt: date, count: ClaudeUsageSummary.dayCount, calendar: calendar)
+        return min(weekStart(date, calendar: calendar), monthStart(date, calendar: calendar),
+                   days.first ?? calendar.startOfDay(for: date))
+    }
 }
 
-/// Reads Claude Code's session logs incrementally: each file is read from where the last pass stopped, only whole
-/// lines are parsed, and files last modified before this week are never opened. A value type with no shared state;
-/// the app owns one inside an actor.
-public struct ClaudeUsageScanner: Sendable {
+/// A session whose log was written to in the last couple of minutes: a Claude Code or Codex run in progress, found
+/// without any hooks. In memory only; `id` is derived from the log's location and never shown.
+public struct UsageLiveSession: Equatable, Sendable, Identifiable {
+    public var id: String
+    public var tool: UsageTool
+    public var project: String
+    public var model: String?
+    public var lastActivity: Date
+
+    /// A log appended within this many seconds counts as a running session.
+    public static let window: TimeInterval = 120
+
+    public init(id: String, tool: UsageTool, project: String, model: String?, lastActivity: Date) {
+        self.id = id
+        self.tool = tool
+        self.project = project
+        self.model = model
+        self.lastActivity = lastActivity
+    }
+
+    public func isLive(at now: Date) -> Bool { now.timeIntervalSince(lastActivity) <= Self.window }
+}
+
+/// One tool's session-log format: which files hold usage, how to name their project and session, and how to read one
+/// line. Each file has its own `FileState`, kept between passes and reset when the file is replaced.
+public protocol UsageLogFormat: Sendable {
+    associatedtype FileState: Sendable, Equatable
+    static var tool: UsageTool { get }
+    static func newState() -> FileState
+    /// The usage on one complete line, or nil. `position` identifies the line (file and byte offset) for records
+    /// without an ID of their own.
+    static func record(from line: Data, position: String, state: inout FileState) -> ClaudeUsageRecord?
+    /// The project display name for a file, from its location under the scan root (`relative` path components) and
+    /// what its lines said so far.
+    static func project(relative: [String], state: FileState) -> String
+    /// Which session a file belongs to (a subagent's log belongs to its parent session).
+    static func session(relative: [String]) -> String
+    /// A folder (by its path components under the root) that can't hold logs from after `start`.
+    static func skipsFolder(relative: [String], before start: Date, calendar: Calendar) -> Bool
+}
+
+/// Claude Code's `~/.claude/projects/<encoded project>/<session>.jsonl`, plus `<session>/subagents/*.jsonl`.
+public enum ClaudeLogFormat: UsageLogFormat {
+    /// Claude Code lines carry everything a record needs, so files keep no state.
+    public struct FileState: Equatable, Sendable { public init() {} }
+
+    public static var tool: UsageTool { .claudeCode }
+    public static func newState() -> FileState { FileState() }
+
+    public static func record(from line: Data, position: String, state: inout FileState) -> ClaudeUsageRecord? {
+        ClaudeUsageParser.record(from: line, fallbackKey: position)
+    }
+
+    public static func project(relative: [String], state: FileState) -> String {
+        relative.count >= 2 ? UsageProjectName.fromClaudeFolder(relative[0]) : UsageProjectName.other
+    }
+
+    public static func session(relative: [String]) -> String {
+        guard relative.count >= 2 else { return relative.joined(separator: "/") }
+        let name = relative[1].hasSuffix(".jsonl") ? String(relative[1].dropLast(6)) : relative[1]
+        return relative[0] + "/" + name
+    }
+
+    /// Claude Code appends to an old session's file when it's resumed, so no folder is skipped by name.
+    public static func skipsFolder(relative: [String], before start: Date, calendar: Calendar) -> Bool { false }
+}
+
+/// Reads one tool's session logs incrementally: each file is read from where the last pass stopped, only whole lines
+/// are parsed, and files last modified before the retained window are never opened. A value type with no shared
+/// state; the app owns one per tool inside an actor.
+public struct UsageLogScanner<Format: UsageLogFormat>: Sendable {
     /// Bounds on one pass, so a first scan of a large folder is spread over several passes.
-    public static let maximumFiles = 5_000
-    public static let maximumDepth = 4
-    public static let passBudget = 32 << 20
-    static let chunkSize = 1 << 20
+    public static var maximumFiles: Int { 20_000 }
+    public static var maximumDepth: Int { 4 }
+    public static var passBudget: Int { 32 << 20 }
+    static var chunkSize: Int { 1 << 20 }
     /// A line longer than this (a huge tool result) is skipped; usage lines are a few kilobytes.
-    static let maximumLine = 8 << 20
+    static var maximumLine: Int { 8 << 20 }
 
     struct Cursor: Equatable, Sendable {
         var offset: UInt64
         var fileNumber: Int?
         /// Inside an over-long line: discard bytes until the next newline.
         var skipping = false
+        var state: Format.FileState
+        var lastModel: String?
     }
 
     public private(set) var ledger = ClaudeUsageLedger()
@@ -317,60 +579,139 @@ public struct ClaudeUsageScanner: Sendable {
         public var pending: Bool
         public var filesRead: Int
         public var bytesRead: Int
+        /// Sessions whose logs were written to within `UsageLiveSession.window` of the pass, most recent first.
+        public var live: [UsageLiveSession]
+        /// Logs from the retained window that the tool compressed (`.jsonl.zst`), decoded once each.
+        public var compressedFiles: Int
 
-        public init(pending: Bool = false, filesRead: Int = 0, bytesRead: Int = 0) {
+        public init(pending: Bool = false, filesRead: Int = 0, bytesRead: Int = 0, live: [UsageLiveSession] = [],
+                    compressedFiles: Int = 0) {
             self.pending = pending
             self.filesRead = filesRead
             self.bytesRead = bytesRead
+            self.live = live
+            self.compressedFiles = compressedFiles
         }
     }
 
     /// Reads whatever was appended under `root` since the last pass. Unreadable files and folders are skipped.
     @discardableResult
-    public mutating func scan(root: URL, now: Date, calendar: Calendar, budget: Int = passBudget) -> Pass {
-        let weekStart = ClaudeUsageWindow.weekStart(now, calendar: calendar)
-        ledger.prune(before: weekStart)
-        var pass = Pass(pending: false, filesRead: 0, bytesRead: 0)
+    public mutating func scan(root: URL, now: Date, calendar: Calendar, budget: Int = Self.passBudget) -> Pass {
+        let start = ClaudeUsageWindow.retentionStart(now, calendar: calendar)
+        ledger.prune(before: start)
+        var pass = Pass()
         var seen: Set<String> = []
+        var live: [String: UsageLiveSession] = [:]
         var remaining = budget
-        let keys: [URLResourceKey] = [.isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey, .fileSizeKey]
+        let keys: [URLResourceKey] = [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey,
+                                      .contentModificationDateKey, .fileSizeKey]
         guard let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: keys,
                                                               options: [.skipsHiddenFiles, .skipsPackageDescendants])
         else { return pass }
         var files = 0
         while let url = enumerator.nextObject() as? URL {
-            if enumerator.level > Self.maximumDepth { enumerator.skipDescendants() }
-            guard url.pathExtension == "jsonl", let values = try? url.resourceValues(forKeys: Set(keys)),
-                  values.isRegularFile == true, values.isSymbolicLink != true else { continue }
+            let level = enumerator.level
+            if level > Self.maximumDepth { enumerator.skipDescendants() }
+            guard let values = try? url.resourceValues(forKeys: Set(keys)), values.isSymbolicLink != true else {
+                continue
+            }
+            let relative = Array(url.pathComponents.suffix(level))
+            if values.isDirectory == true {
+                if Format.skipsFolder(relative: relative, before: start, calendar: calendar) {
+                    enumerator.skipDescendants()
+                }
+                continue
+            }
+            guard values.isRegularFile == true else { continue }
+            let modified = values.contentModificationDate ?? .distantPast
+            if url.lastPathComponent.hasSuffix(".jsonl.zst") {
+                // A finished session the tool compressed. Read once, whole; it never changes after that.
+                let path = url.path
+                files += 1
+                if files > Self.maximumFiles { break }
+                seen.insert(path)
+                guard modified >= start || cursors[path] != nil else { continue }
+                if modified >= start { pass.compressedFiles += 1 }
+                let size = UInt64(max(0, values.fileSize ?? 0))
+                if remaining > 0 {
+                    let read = readCompressed(url, path: path, relative: relative, size: size)
+                    if read > 0 { pass.filesRead += 1 }
+                    pass.bytesRead += read
+                    remaining -= read
+                } else if cursors[path]?.offset != size {
+                    pass.pending = true
+                }
+                continue
+            }
+            guard url.pathExtension == "jsonl" else { continue }
             files += 1
             if files > Self.maximumFiles { break }
             let path = url.path
             seen.insert(path)
-            let modified = values.contentModificationDate ?? .distantPast
-            guard modified >= weekStart || cursors[path] != nil else { continue }
-            guard remaining > 0 else {
-                if UInt64(values.fileSize ?? 0) > cursors[path]?.offset ?? 0 { pass.pending = true }
-                continue
+            guard modified >= start || cursors[path] != nil else { continue }
+            if remaining > 0 {
+                let read = readAppended(url, path: path, relative: relative, size: UInt64(max(0, values.fileSize ?? 0)), budget: remaining,
+                                        pending: &pass.pending)
+                if read > 0 { pass.filesRead += 1 }
+                pass.bytesRead += read
+                remaining -= read
+            } else if UInt64(values.fileSize ?? 0) > cursors[path]?.offset ?? 0 {
+                pass.pending = true
             }
-            let read = readAppended(url, path: path, size: UInt64(max(0, values.fileSize ?? 0)), budget: remaining,
-                                    pending: &pass.pending)
-            if read > 0 { pass.filesRead += 1 }
-            pass.bytesRead += read
-            remaining -= read
+            if now.timeIntervalSince(modified) <= UsageLiveSession.window {
+                let session = Format.session(relative: relative)
+                let cursor = cursors[path]
+                let state = cursor?.state ?? Format.newState()
+                let found = UsageLiveSession(id: Format.tool.rawValue + ":" + session, tool: Format.tool,
+                                             project: Format.project(relative: relative, state: state),
+                                             model: cursor?.lastModel, lastActivity: min(modified, now))
+                if let existing = live[session], existing.lastActivity >= found.lastActivity {
+                    if existing.model == nil, found.model != nil { live[session]?.model = found.model }
+                } else {
+                    live[session] = found
+                }
+            }
         }
         // Forget files that were removed, so a later file at the same path starts from its beginning.
         cursors = cursors.filter { seen.contains($0.key) }
-        ledger.prune(before: weekStart)
+        ledger.prune(before: start)
+        pass.live = live.values.sorted { $0.lastActivity > $1.lastActivity }
         return pass
     }
 
-    /// Reads up to `budget` new bytes of one file and records the usage on its whole lines. Returns the bytes read.
-    private mutating func readAppended(_ url: URL, path: String, size: UInt64, budget: Int, pending: inout Bool) -> Int {
+    /// Decompresses a `.jsonl.zst` log and records the usage on its lines, unless this exact file was read before.
+    /// Positions use the uncompressed name, because the tool compresses the same `.jsonl` it was appending to: a session
+    /// read while it ran keeps its record keys after compression, so nothing counts twice. Returns the bytes decoded.
+    private mutating func readCompressed(_ url: URL, path: String, relative: [String], size: UInt64) -> Int {
         let number = (try? FileManager.default.attributesOfItem(atPath: path))?[.systemFileNumber] as? Int
-        var cursor = cursors[path] ?? Cursor(offset: 0, fileNumber: number)
+        if let cursor = cursors[path], cursor.offset == size, cursor.fileNumber == number { return 0 }
+        var cursor = Cursor(offset: size, fileNumber: number, state: Format.newState())
+        defer { cursors[path] = cursor }
+        // Unreadable or malformed: remember it anyway, so a bad file isn't decoded again on every pass.
+        guard let data = ZstdFile.decompress(url) else { return 0 }
+        let position = String(path.dropLast(".zst".count))
+        var lineStart = data.startIndex
+        while lineStart < data.endIndex {
+            let newline = data[lineStart...].firstIndex(of: 0x0A) ?? data.endIndex
+            if newline - lineStart <= Self.maximumLine,
+               var record = Format.record(from: Data(data[lineStart..<newline]),
+                                          position: "\(position)#\(lineStart - data.startIndex)", state: &cursor.state) {
+                record.project = Format.project(relative: relative, state: cursor.state)
+                cursor.lastModel = record.model
+                ledger.insert(record)
+            }
+            lineStart = newline == data.endIndex ? newline : data.index(after: newline)
+        }
+        return data.count
+    }
+
+    /// Reads up to `budget` new bytes of one file and records the usage on its whole lines. Returns the bytes read.
+    private mutating func readAppended(_ url: URL, path: String, relative: [String], size: UInt64, budget: Int, pending: inout Bool) -> Int {
+        let number = (try? FileManager.default.attributesOfItem(atPath: path))?[.systemFileNumber] as? Int
+        var cursor = cursors[path] ?? Cursor(offset: 0, fileNumber: number, state: Format.newState())
         // A shorter file, or a different file at the same path, was replaced rather than appended to.
         if size < cursor.offset || (number != nil && cursor.fileNumber != nil && number != cursor.fileNumber) {
-            cursor = Cursor(offset: 0, fileNumber: number)
+            cursor = Cursor(offset: 0, fileNumber: number, state: Format.newState())
         }
         cursor.fileNumber = number
         defer { cursors[path] = cursor }
@@ -392,7 +733,10 @@ public struct ClaudeUsageScanner: Sendable {
                 let lineOffset = bufferStart + UInt64(lineStart - buffer.startIndex)
                 if cursor.skipping {
                     cursor.skipping = false
-                } else if let record = ClaudeUsageParser.record(from: Data(line), fallbackKey: "\(path)#\(lineOffset)") {
+                } else if var record = Format.record(from: Data(line), position: "\(path)#\(lineOffset)",
+                                                     state: &cursor.state) {
+                    record.project = Format.project(relative: relative, state: cursor.state)
+                    cursor.lastModel = record.model
                     ledger.insert(record)
                 }
                 lineStart = buffer.index(after: newline)
@@ -408,12 +752,14 @@ public struct ClaudeUsageScanner: Sendable {
             }
         }
         // Only whole lines advance the cursor (or an over-long line being skipped); a partial last line is read again
-        // next time, once Claude Code has finished writing it.
+        // next time, once the tool has finished writing it.
         cursor.offset = bufferStart
         if cursor.offset + UInt64(buffer.count) < size { pending = true }
         return total
     }
 }
+
+public typealias ClaudeUsageScanner = UsageLogScanner<ClaudeLogFormat>
 
 /// The text the Agents module shows for usage.
 public enum ClaudeUsageFormat {
@@ -443,7 +789,7 @@ public enum ClaudeUsageFormat {
     /// "1.2M tokens · ~$4.10", or just the tokens when nothing is priced.
     public static func line(_ totals: ClaudeUsageTotals) -> String {
         let tokens = "\(tokens(totals.tokens.total)) tokens"
-        guard totals.tokens.total > totals.unpricedTokens else { return tokens }
+        guard totals.hasCost else { return tokens }
         return tokens + " · ~" + cost(totals.cost)
     }
 

@@ -2,8 +2,8 @@ import EaveDomain
 import SwiftUI
 
 // Owner: agents stream (Eave 2.6 · Notch Platform). The Agents module: runs reported by local tools through
-// AgentActivity.swift, grouped by project, with each run's timeline (ADR 0020), and the opt-in Claude Code usage strip
-// from ClaudeUsage.swift (ADR 0025).
+// AgentActivity.swift, grouped by project, with each run's timeline (ADR 0020); sessions running now and the usage
+// card for connected Claude Code and Codex folders, from ClaudeUsage.swift (ADR 0025, ADR 0032).
 
 extension NotchModuleLayout {
     static let agents = NotchModuleLayout(naturalSize: CGSize(width: 440, height: 144), sizesItself: true)
@@ -15,6 +15,8 @@ struct NotchAgentsModule: View {
     @State private var expanded: Set<String> = []
     @State private var showsEarlier = false
     @State private var showsSetup = false
+    @State private var usagePeriod: UsagePeriod = .today
+    @State private var usageTool: UsageTool?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var agents: AgentActivity { controller.agents }
@@ -33,10 +35,15 @@ struct NotchAgentsModule: View {
         let (groups, earlier) = AgentProjectGroup.groups(agents.runs, at: now)
         let rows = groups.reduce(0) { $0 + $1.runs.count }
         let finished = agents.runs.contains { $0.status.isFinished }
-        let showsUsage = agents.usage.state != .off
+        let usage = agents.usage
+        let showsUsage = usage.anyConnected
+        let live = Self.liveSessions(usage.liveSessions(at: now), runs: agents.runs, at: now)
+        let showsSetup = showsSetup || (agents.runs.isEmpty && live.isEmpty)
+        let connectRows = showsSetup ? connectTools.count : 0
         let height = Self.height(groups: groups.count, rows: rows, events: expandedEvents(groups),
                                  earlier: earlier.isEmpty ? nil : showsEarlier ? earlier.count : 0,
-                                 setup: showsSetup || agents.runs.isEmpty, usage: showsUsage, nowPlaying: nowPlaying)
+                                 setup: showsSetup, usage: showsUsage, live: live.count, connectRows: connectRows,
+                                 nowPlaying: nowPlaying)
         return VStack(alignment: .leading, spacing: JSpace.xs) {
             NotchModuleHeader(title: "Agents", count: agents.runs.isEmpty ? nil : agents.runs.count) {
                 if finished {
@@ -45,19 +52,23 @@ struct NotchAgentsModule: View {
                         .help("Clear every done and failed run")
                 }
                 Button {
-                    withAnimation(JMotion.standard(reduceMotion)) { showsSetup.toggle() }
+                    withAnimation(JMotion.standard(reduceMotion)) { self.showsSetup.toggle() }
                 } label: {
-                    Image(systemName: showsSetup ? "questionmark.circle.fill" : "questionmark.circle")
+                    Image(systemName: self.showsSetup ? "questionmark.circle.fill" : "questionmark.circle")
                 }
                 .buttonStyle(NotchIconButtonStyle.quiet(size: 26))
-                .accessibilityLabel(showsSetup ? "Hide set-up instructions" : "Show set-up instructions")
+                .accessibilityLabel(self.showsSetup ? "Hide set-up instructions" : "Show set-up instructions")
                 .help("Set up")
             }
-            if showsUsage { ClaudeUsageStrip(usage: agents.usage) }
+            if showsUsage { AgentUsageStrip(usage: usage, period: $usagePeriod, tool: $usageTool) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
-                    if showsSetup || agents.runs.isEmpty {
-                        setup
+                    if showsSetup {
+                        setup(empty: agents.runs.isEmpty && live.isEmpty)
+                    }
+                    if !live.isEmpty {
+                        JGroupLabel(title: "Running now", count: live.count)
+                        ForEach(live) { AgentLiveSessionRow(session: $0) }
                     }
                     ForEach(groups, id: \.project) { group in
                         JGroupLabel(title: group.project, count: group.runs.count)
@@ -189,13 +200,26 @@ struct NotchAgentsModule: View {
         }
     }
 
-    private var setup: some View {
+    /// Tools to offer in the set-up area: every tool, while any of them is still to connect.
+    private var connectTools: [UsageTool] {
+        let usage = agents.usage
+        return UsageTool.allCases.contains { usage.usage($0).state == .disconnected || usage.usage($0).state == .unreadable }
+            ? UsageTool.allCases : []
+    }
+
+    private func setup(empty: Bool) -> some View {
         VStack(alignment: .leading, spacing: JSpace.xs) {
-            if agents.runs.isEmpty {
+            if empty {
                 Text("No agent runs yet.").font(NotchStyle.rowTitle).foregroundStyle(.notchPrimary)
             }
-            Text("See your Claude Code and Codex runs here: what's running, what's waiting for you and what finished. "
-                 + "The setup guide shows how to connect them in a couple of minutes.")
+            if !connectTools.isEmpty {
+                Text("Connect a tool to see its tokens, estimated cost and running sessions. Eave only reads token "
+                     + "counts, on this Mac.")
+                    .font(JFont.caption).foregroundStyle(.notchSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                ForEach(connectTools, id: \.self) { AgentUsageConnectRow(usage: agents.usage, tool: $0) }
+            }
+            Text("For what's waiting for you and what finished, add the hooks in the setup guide.")
                 .font(JFont.caption).foregroundStyle(.notchSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             Link("Open the Setup Guide", destination: Self.instructions)
@@ -235,14 +259,24 @@ struct NotchAgentsModule: View {
         groups.flatMap(\.runs).filter { expanded.contains($0.id) }.reduce(0) { $0 + $1.timeline.count }
     }
 
+    /// Sessions found from their logs, without the ones a hook already reports as an active run for the same tool
+    /// and project, so a session shows once.
+    static func liveSessions(_ sessions: [UsageLiveSession], runs: [AgentRun], at now: Date) -> [UsageLiveSession] {
+        let active = runs.filter { $0.status.isActive && AgentRunBook.phase(of: $0, at: now) == .active }
+        return sessions.filter { session in
+            !active.contains { $0.source == session.tool.source && ($0.project == nil || $0.project == session.project) }
+        }
+    }
+
     /// Sized to the rows shown, up to a bounded scrolling region (ADR 0003).
     static func height(groups: Int, rows: Int, events: Int, earlier: Int?, setup: Bool, usage: Bool = false,
-                       nowPlaying: Bool) -> CGFloat {
+                       live: Int = 0, connectRows: Int = 0, nowPlaying: Bool) -> CGFloat {
         var height: CGFloat = 112 + CGFloat(groups) * 21 + CGFloat(rows) * 38 + CGFloat(min(events, 8)) * 16
         if let earlier { height += 22 + CGFloat(min(earlier, 4)) * 26 }
-        if setup { height += 84 }
-        // The Claude Code usage strip (ADR 0025).
-        if usage { height += 50 }
-        return NotchPanelSizing.withPlayback(min(300, max(144, height)), nowPlaying: nowPlaying)
+        if setup { height += 84 + CGFloat(connectRows) * 36 + (connectRows > 0 ? 18 : 0) }
+        if live > 0 { height += 21 + CGFloat(live) * 38 }
+        // The usage card (ADR 0025, ADR 0032).
+        if usage { height += AgentUsageStrip.height + JSpace.xs }
+        return NotchPanelSizing.withPlayback(min(usage ? 380 : 320, max(144, height)), nowPlaying: nowPlaying)
     }
 }

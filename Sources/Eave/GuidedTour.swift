@@ -10,9 +10,11 @@ import SwiftUI
 /// While it runs, every display gets a borderless, non-activating overlay panel above the menu bar that ignores the
 /// pointer, so the real notch, menu bar and windows underneath keep working. Only the step card takes clicks: the
 /// card's display flips its panel to accept events while the pointer is over the card. Steps advance by themselves
-/// when the person does what the card asks, observed from ``NotchPresentation`` and ``CommandPanelController``.
-/// Nothing polls: the controller reacts to observation, pointer moves and a few notifications, and stops all of
-/// them when the tour ends. Esc, Skip tour, and a safety timeout always end it.
+/// when the person does what the card asks, observed from ``NotchPresentation`` and ``CommandPanelController``; every
+/// step also has Next, and gesture steps Show Me, which does the gesture for them. Steps that show the open notch
+/// (each module, the header buttons) open and pin it themselves, and the notch is put back as the tour found it when
+/// the tour ends. Nothing polls: the controller reacts to observation, pointer moves and a few notifications, and
+/// stops all of them when the tour ends. Esc, Skip tour, and a safety timeout always end it.
 @MainActor @Observable
 final class GuidedTourController {
     /// Whether the tour is on screen.
@@ -38,8 +40,13 @@ final class GuidedTourController {
     @ObservationIgnored private var celebrationPoint: CGPoint?
     @ObservationIgnored private var onFinish: ((GuidedTourEnding) -> Void)?
     @ObservationIgnored private var announced: GuidedTourStep?
-    /// The last card measured and its size; measuring builds a hosting view, so it happens once per step.
-    @ObservationIgnored private var measured: (card: GuidedTourCard, index: Int, size: CGSize)?
+    /// The last card measured and its size; measuring builds a hosting view, so it happens once per step and state.
+    @ObservationIgnored private var measured: (card: GuidedTourCard, index: Int, waiting: Bool, size: CGSize)?
+    /// The step whose ``GuidedTourNotchNeed`` was last applied, so each step drives the notch once.
+    @ObservationIgnored private var drivenStep: (index: Int, step: GuidedTourStep)?
+    /// How the notch was when the tour started, and whether the tour has opened or pinned it since.
+    @ObservationIgnored private var notchBefore: GuidedTourSignals?
+    @ObservationIgnored private var droveNotch = false
 
     private struct Overlay {
         let panel: GuidedTourPanel
@@ -69,6 +76,9 @@ final class GuidedTourController {
         self.onFinish = onFinish
         surface = currentSurface()
         state = GuidedTourState(cards: cards(for: surface), signals: signals)
+        notchBefore = signals
+        droveNotch = false
+        drivenStep = nil
         celebration = 0
         celebrationPoint = nil
         announced = nil
@@ -98,6 +108,7 @@ final class GuidedTourController {
         refreshTask?.cancel()
         refreshTask = nil
         removeMonitors()
+        restoreNotch()
         // The panels let the pointer through at once, then fade out, so nothing is ever left blocking the screen.
         for overlay in overlays {
             overlay.panel.ignoresMouseEvents = true
@@ -142,6 +153,8 @@ final class GuidedTourController {
         }
         resetIdle()
         switch action {
+        case .showMe:
+            showMe(notch)
         case .turnOnNotch:
             let settings = notch.settings
             settings.enabled = true
@@ -160,6 +173,68 @@ final class GuidedTourController {
         celebrationPoint = nil
         resetIdle()
         refresh(animated: true)
+    }
+
+    // MARK: Driving the notch
+
+    /// Show Me: the step's gesture, done for the person. Opening uses the same preview a hover would; pinning pins it.
+    private func showMe(_ notch: NotchController) {
+        guard let state else { return }
+        switch state.card.step {
+        case .notch:
+            let hover = notch.settings.hover
+            guard let module = notch.landingModule(forHover: hover) ?? notch.settings.modules.first else { return }
+            // Without hover, a click would have opened it pinned; with hover, it opens as the preview the pin step uses.
+            if notch.show(module: module, pinned: !hover) { droveNotch = true }
+        case .pin:
+            notch.setPinned(true)
+            droveNotch = true
+        default:
+            break
+        }
+    }
+
+    /// Opens, pins, switches or closes the notch for the step on screen, once per step. Module steps switch to their
+    /// module, so Next walks through the strip even when the person doesn't click a tab.
+    private func driveNotch() {
+        guard let notch, let state, isRunning else { return }
+        if let drivenStep, drivenStep.index == state.index, drivenStep.step == state.card.step { return }
+        drivenStep = (state.index, state.card.step)
+        let presentation = notch.presentation
+        switch state.card.notch {
+        case .any:
+            break
+        case let .open(requested):
+            let visible = notch.settings.modules
+            let module = requested.flatMap(NotchModule.init(rawValue:)).flatMap { visible.contains($0) ? $0 : nil }
+                ?? presentation.module.flatMap { visible.contains($0) ? $0 : nil }
+                ?? notch.landingModule(forHover: false)
+            guard let module else { return }
+            droveNotch = true
+            if !(signals.notchOpen && presentation.pinned && presentation.module == module) {
+                notch.show(module: module, pinned: true)
+            }
+        case .closed:
+            if signals.notchOpen { notch.close() }
+        }
+    }
+
+    /// Puts the notch back as the tour found it, if the tour opened or pinned it: closed if it was closed, else on its
+    /// module with its pin. A notch the person already closed stays closed.
+    private func restoreNotch() {
+        defer {
+            droveNotch = false
+            notchBefore = nil
+            drivenStep = nil
+        }
+        guard droveNotch, let notch, let before = notchBefore, signals.notchOpen else { return }
+        guard before.notchOpen, let module = before.module.flatMap(NotchModule.init(rawValue:)),
+              notch.settings.modules.contains(module) else {
+            notch.close()
+            return
+        }
+        notch.show(module: module, pinned: true)
+        if !before.pinned { notch.setPinned(false) }
     }
 
     // MARK: Plan and signals
@@ -184,7 +259,12 @@ final class GuidedTourController {
 
     private func cards(for surface: GuidedTourSurface) -> [GuidedTourCard] {
         let shortcut = commandBar.shortcut == .disabled ? nil : commandBar.shortcut.title
-        return GuidedTourPlan.cards(surface: surface, shortcut: shortcut)
+        guard let notch else { return GuidedTourPlan.cards(surface: surface, shortcut: shortcut) }
+        let settings = notch.settings
+        return GuidedTourPlan.cards(GuidedTourOptions(
+            surface: surface, shortcut: shortcut, modules: settings.modules.map(\.rawValue), hover: settings.hover,
+            click: settings.click, gestures: settings.interaction.gestures,
+            pressAndHold: settings.interaction.pressAndHold))
     }
 
     /// Re-arms itself after each change. Changes land on the next main-actor turn, after the notch has laid out.
@@ -198,6 +278,12 @@ final class GuidedTourController {
                 _ = notch.presentation.hiddenUntil
                 _ = notch.settings.enabled
                 _ = notch.settings.external
+                _ = notch.settings.modules
+                _ = notch.settings.hover
+                _ = notch.settings.click
+                _ = notch.settings.interaction.gestures
+                _ = notch.settings.interaction.pressAndHold
+                _ = notch.presentation.privacyActive
             }
             _ = commandBar.shortcut
         } onChange: { [weak self] in
@@ -264,11 +350,15 @@ final class GuidedTourController {
         let menuBar = screen.map(Self.menuBarHeight) ?? 24
         return GuidedTourScene(screen: frame, menuBarHeight: menuBar, geometry: geometry, open: signals.notchOpen,
                                statusItem: Self.statusItem(on: frame, menuBarHeight: menuBar),
-                               commandBar: commandBar.isShowing ? commandBar.frameOnScreen : nil)
+                               commandBar: commandBar.isShowing ? commandBar.frameOnScreen : nil,
+                               modules: notch?.settings.modules.map(\.rawValue) ?? [],
+                               privacy: notch?.presentation.privacyActive == true)
     }
 
     private func refresh(animated: Bool) {
-        guard isRunning, let state else { return }
+        guard isRunning else { return }
+        driveNotch()
+        guard let state else { return }
         let scene = scene()
         if scene.screen != tourScreen, !scene.screen.isEmpty {
             // The notch moved to another display, or the displays changed.
@@ -276,15 +366,15 @@ final class GuidedTourController {
             if !overlays.contains(where: { $0.screen == tourScreen }) { rebuildOverlays() }
         }
         let card = state.card
-        let waiting = card.trigger != .manual
+        let waiting = state.waiting(signals)
         let draft = GuidedTourFrame(card: card, index: state.index, count: state.cards.count, cardRect: .zero,
                                     waiting: waiting)
         let size: CGSize
-        if let measured, measured.card == card, measured.index == state.index {
+        if let measured, measured.card == card, measured.index == state.index, measured.waiting == waiting {
             size = measured.size
         } else {
             size = Self.measure(draft)
-            measured = (card, state.index, size)
+            measured = (card, state.index, waiting, size)
         }
         let frame = GuidedTourResolver.frame(card: card, index: state.index, count: state.cards.count,
                                              waiting: waiting, scene: scene, cardSize: size,

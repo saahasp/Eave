@@ -25,11 +25,12 @@
 | [0022](0022-island-notch.md) | Island notch: one black shape centered on the housing that morphs open, with left and right ears | Accepted |
 | [0023](0023-notch-peeks.md) | Notch peeks: transient widening of the closed island for events, with a pure queue | Accepted |
 | [0024](0024-notch-privacy.md) | Notch privacy mode from public signals, hiding from capture, private-copy rules and the Touch ID gate | Accepted |
-| [0025](0025-claude-usage.md) | Claude Code usage from local logs: opt-in, a user-chosen read-only folder, incremental, estimated cost | Accepted |
+| [0025](0025-claude-usage.md) | Claude Code usage from local logs: opt-in, a user-chosen read-only folder, incremental, estimated cost | Partly superseded by 0032 |
 | [0026](0026-public-distribution.md) | Public distribution: a free ad-hoc signed DMG on GitHub Releases, the `io.github.saahasp.eave` bundle ID with a local override, and the login keychain without a team | Accepted |
 | [0027](0027-first-run-setup.md) | First-run setup: a guided walkthrough window bound to the real settings, asking for permissions only on a button press, shown automatically only on a fresh install | Accepted |
 | [0028](0028-one-click-google-sign-in.md) | One-click Google sign-in: a bundled Desktop client injected at build time and never committed, imported clients first, and one combined read-only consent for Tasks and Calendar | Accepted |
 | [0030](0030-guided-tour.md) | Guided tour: coach marks with a spotlight and a morphing arrow over the real notch and menu bar, click-through except the card | Accepted |
 | [0031](0031-sign-in-once-to-view-and-edit.md) | Sign in once to view and edit: one consent includes editing, every list is editable by default with a per-list View Only choice, and release builds use only Eave's client | Accepted |
+| [0032](0032-agent-usage-codex-and-connect.md) | Agent usage: one-click Connect for Claude Code and Codex, Codex rollout logs without double counting, month and 30-day stats by project and model, and running sessions without hooks | Accepted |
 
 Record significant decisions as they are made, in the same change as their implementation. Use the next unused four-digit number and a short descriptive filename. Include status, date, context, decision, alternatives considered, and consequences. Add the record to this index. When a later decision replaces an earlier one, mark the earlier record as superseded and link both records.
