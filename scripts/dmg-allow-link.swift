@@ -1,11 +1,11 @@
-// Gives the release disk image's "Allow Eave" link its own icon: a blue rounded square with a white check, drawn
+// Gives the release disk image's "Allow Eave" page its own icon: a blue rounded square with a white check, drawn
 // here so no system artwork is copied. Used by scripts/release.sh.
 //
-// Usage: swift scripts/dmg-allow-link.swift <file.webloc>
+// Usage: swift scripts/dmg-allow-link.swift <file>
 import AppKit
 
 guard CommandLine.arguments.count == 2 else {
-    FileHandle.standardError.write(Data("Usage: dmg-allow-link.swift <file.webloc>\n".utf8))
+    FileHandle.standardError.write(Data("Usage: dmg-allow-link.swift <file>\n".utf8))
     exit(2)
 }
 let path = CommandLine.arguments[1]

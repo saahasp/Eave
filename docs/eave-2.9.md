@@ -15,3 +15,9 @@ Released December 2026. Design: [ADR 0030](adr/0030-guided-tour.md) (guided tour
 - No new permissions or entitlements. Agent usage reads only token counts, model names and project folder names, on your Mac.
 - Eave now includes Zstandard's decoder (BSD license) to read compressed Codex logs. See `THIRD_PARTY_NOTICES.md`.
 - Costs are estimates from a built-in price table. Models it doesn't know show tokens only.
+
+## 2.9.1
+
+- **Allow Eave works on double-click.** macOS won't open a link file that points at System Settings, so the disk image now has a small **Allow Eave** page instead. It opens in your browser and takes you straight to Privacy & Security → Open Anyway.
+- **Allow Location everywhere.** The weather card in the quick start's Add more page, the Weather step and Settings → Notch all show **Allow Location…** (or **Open Location Settings…**) based on the real permission, even before the notch reports it.
+- **Agents puts what's running first.** A single line shows today's estimated spend with this week and month beside it. Running agents come next, and the full usage card opens from that line when you want it.

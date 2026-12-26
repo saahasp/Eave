@@ -119,20 +119,12 @@ stage="$work/stage"
 mkdir -p "$stage/.background"
 ditto "$app" "$stage/Eave.app"
 ln -s /Applications "$stage/Applications"
-# A double-click link to System Settings → Privacy & Security, scrolled to the Security section where macOS shows
-# Open Anyway after Eave's first blocked launch.
-allow_link="$stage/Allow Eave.webloc"
-cat > "$allow_link" <<'WEBLOC'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>URL</key>
-    <string>x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security</string>
-</dict>
-</plist>
-WEBLOC
-swift scripts/dmg-allow-link.swift "$allow_link" || echo "release: warning: the Allow Eave link keeps the default icon." >&2
+# A double-click page that opens System Settings → Privacy & Security at the Security section, where macOS shows
+# Open Anyway after Eave's first blocked launch. A .webloc can't do this: Launch Services refuses to open a link file
+# whose URL is x-apple.systempreferences, so the page opens it from the browser instead (scripts/dmg/allow-eave.html).
+allow_link="$stage/Allow Eave.html"
+cp scripts/dmg/allow-eave.html "$allow_link"
+swift scripts/dmg-allow-link.swift "$allow_link" || echo "release: warning: the Allow Eave page keeps the default icon." >&2
 if setfile="$(xcrun --find SetFile 2>/dev/null)"; then "$setfile" -a E "$allow_link" || true; fi
 swift scripts/dmg-background.swift "$work/background.png" 1 "$version"
 swift scripts/dmg-background.swift "$work/background@2x.png" 2 "$version"
@@ -176,7 +168,7 @@ on run arguments
                 set background picture of viewOptions to file ".background:background.tiff"
                 set position of item "Eave.app" of container window to {170, 190}
                 set position of item "Applications" of container window to {470, 190}
-                set position of item "Allow Eave.webloc" of container window to {470, 400}
+                set position of item "Allow Eave.html" of container window to {470, 400}
                 update without registering applications
                 delay 1
                 close

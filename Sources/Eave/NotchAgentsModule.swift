@@ -17,6 +17,7 @@ struct NotchAgentsModule: View {
     @State private var showsSetup = false
     @State private var usagePeriod: UsagePeriod = .today
     @State private var usageTool: UsageTool?
+    @AppStorage("notch.agents.usageDetails") private var showsUsageDetails = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var agents: AgentActivity { controller.agents }
@@ -38,12 +39,13 @@ struct NotchAgentsModule: View {
         let usage = agents.usage
         let showsUsage = usage.anyConnected
         let live = Self.liveSessions(usage.liveSessions(at: now), runs: agents.runs, at: now)
-        let showsSetup = showsSetup || (agents.runs.isEmpty && live.isEmpty)
+        // Once usage is connected, an empty module shows spending and "No agents running" instead of the set-up help.
+        let showsSetup = showsSetup || (agents.runs.isEmpty && live.isEmpty && !showsUsage)
         let connectRows = showsSetup ? connectTools.count : 0
         let height = Self.height(groups: groups.count, rows: rows, events: expandedEvents(groups),
                                  earlier: earlier.isEmpty ? nil : showsEarlier ? earlier.count : 0,
-                                 setup: showsSetup, usage: showsUsage, live: live.count, connectRows: connectRows,
-                                 nowPlaying: nowPlaying)
+                                 setup: showsSetup, usage: showsUsage, usageDetails: showsUsage && showsUsageDetails,
+                                 live: live.count, connectRows: connectRows, nowPlaying: nowPlaying)
         return VStack(alignment: .leading, spacing: JSpace.xs) {
             NotchModuleHeader(title: "Agents", count: agents.runs.isEmpty ? nil : agents.runs.count) {
                 if finished {
@@ -60,15 +62,29 @@ struct NotchAgentsModule: View {
                 .accessibilityLabel(self.showsSetup ? "Hide set-up instructions" : "Show set-up instructions")
                 .help("Set up")
             }
-            if showsUsage { AgentUsageStrip(usage: usage, period: $usagePeriod, tool: $usageTool) }
+            // Spending first, in one line; the full card only when asked for.
+            if showsUsage {
+                AgentSpendLine(usage: usage, showsDetails: Binding(get: { showsUsageDetails }, set: { value in
+                    withAnimation(JMotion.standard(reduceMotion)) { showsUsageDetails = value }
+                }))
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
+                    if showsUsage && showsUsageDetails {
+                        AgentUsageStrip(usage: usage, period: $usagePeriod, tool: $usageTool)
+                            .padding(.bottom, JSpace.xs)
+                            .transition(.opacity)
+                    }
                     if showsSetup {
                         setup(empty: agents.runs.isEmpty && live.isEmpty)
                     }
                     if !live.isEmpty {
                         JGroupLabel(title: "Running now", count: live.count)
                         ForEach(live) { AgentLiveSessionRow(session: $0) }
+                    } else if showsUsage && agents.runs.isEmpty && !showsSetup {
+                        Text("No agents running right now.")
+                            .font(JFont.caption).foregroundStyle(.notchSecondary)
+                            .padding(.horizontal, JSpace.s).padding(.vertical, JSpace.xs)
                     }
                     ForEach(groups, id: \.project) { group in
                         JGroupLabel(title: group.project, count: group.runs.count)
@@ -270,13 +286,14 @@ struct NotchAgentsModule: View {
 
     /// Sized to the rows shown, up to a bounded scrolling region (ADR 0003).
     static func height(groups: Int, rows: Int, events: Int, earlier: Int?, setup: Bool, usage: Bool = false,
-                       live: Int = 0, connectRows: Int = 0, nowPlaying: Bool) -> CGFloat {
+                       usageDetails: Bool = false, live: Int = 0, connectRows: Int = 0, nowPlaying: Bool) -> CGFloat {
         var height: CGFloat = 112 + CGFloat(groups) * 21 + CGFloat(rows) * 38 + CGFloat(min(events, 8)) * 16
         if let earlier { height += 22 + CGFloat(min(earlier, 4)) * 26 }
         if setup { height += 84 + CGFloat(connectRows) * 36 + (connectRows > 0 ? 18 : 0) }
         if live > 0 { height += 21 + CGFloat(live) * 38 }
         // The usage card (ADR 0025, ADR 0032).
-        if usage { height += AgentUsageStrip.height + JSpace.xs }
+        if usage { height += AgentSpendLine.height + JSpace.xs }
+        if usageDetails { height += AgentUsageStrip.height + JSpace.xs }
         return NotchPanelSizing.withPlayback(min(usage ? 380 : 320, max(144, height)), nowPlaying: nowPlaying)
     }
 }

@@ -506,6 +506,66 @@ struct AgentUsageStrip: View {
     }
 }
 
+/// The Agents module's spending line: today's estimated cost and tokens, with this week and month beside it. Clicking
+/// it shows or hides the full usage card.
+struct AgentSpendLine: View {
+    let usage: AgentUsageMonitor
+    @Binding var showsDetails: Bool
+
+    static let height: CGFloat = 36
+
+    var body: some View {
+        Button { showsDetails.toggle() } label: {
+            HStack(alignment: .firstTextBaseline, spacing: JSpace.xs) {
+                Text("Today").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(.notchTertiary)
+                if let summary = usage.summary(for: nil) {
+                    let today = summary.totals(.today)
+                    Text(today.hasCost ? "~" + ClaudeUsageFormat.cost(today.cost) : ClaudeUsageFormat.tokens(today.tokens.total))
+                        .font(.system(size: 15, weight: .semibold, design: .rounded)).monospacedDigit()
+                        .foregroundStyle(.notchPrimary)
+                    if today.hasCost {
+                        Text(ClaudeUsageFormat.tokens(today.tokens.total) + " tokens")
+                            .font(JFont.caption.monospacedDigit()).foregroundStyle(.notchSecondary)
+                    } else {
+                        Text("tokens").font(JFont.caption).foregroundStyle(.notchSecondary)
+                    }
+                    Spacer(minLength: JSpace.xs)
+                    Text(rest(summary)).font(JFont.caption.monospacedDigit()).foregroundStyle(.notchSecondary)
+                        .lineLimit(1)
+                } else {
+                    Text("Reading usage…").font(JFont.caption).foregroundStyle(.notchSecondary)
+                    Spacer(minLength: JSpace.xs)
+                }
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .bold)).foregroundStyle(.notchTertiary)
+                    .rotationEffect(.degrees(showsDetails ? 180 : 0))
+            }
+            .padding(.horizontal, JSpace.s)
+            .frame(height: Self.height)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .notchCard(radius: NotchStyle.rowRadius)
+        .help(showsDetails ? "Hide usage details" : "Show usage by week, month, project and model (estimated)")
+        .accessibilityLabel(accessibilityText)
+        .accessibilityHint(showsDetails ? "Hides usage details" : "Shows usage details")
+    }
+
+    /// "Week ~$31 · Month ~$120", or tokens when there's no price.
+    private func rest(_ summary: ClaudeUsageSummary) -> String {
+        [UsagePeriod.week, .month].map { period in
+            let totals = summary.totals(period)
+            let value = totals.hasCost ? "~" + ClaudeUsageFormat.cost(totals.cost) : ClaudeUsageFormat.tokens(totals.tokens.total)
+            return (period == .week ? "Week " : "Month ") + value
+        }.joined(separator: " · ")
+    }
+
+    private var accessibilityText: String {
+        guard let summary = usage.summary(for: nil) else { return "Agent spending, reading usage" }
+        return "Spending today, estimated: " + ClaudeUsageFormat.spoken(summary.totals(.today))
+    }
+}
+
 /// A small selectable capsule.
 private struct UsageChip: View {
     let title: String

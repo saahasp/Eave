@@ -57,9 +57,10 @@ struct SetupMediaStep: View {
                                detail: weatherDetail, isOn: Binding(get: { notch.calendar.weather }, set: { on in
                     if let weather = controller?.weather { weather.setEnabled(on) } else { notch.calendar.weather = on }
                 }))
-                if notch.calendar.weather, controller?.weather.status == .needsPermission {
-                    SetupRow(symbol: "location.fill", tint: .blue, title: "Location access") {
-                        Button("Allow Location…") { controller?.weather.requestPermission() }
+                if notch.calendar.weather, let weather = controller?.weather {
+                    SetupRow(symbol: "location.fill", tint: .blue, title: "Location access",
+                             detail: weather.locationAccess == .authorized ? "Allowed." : nil) {
+                        WeatherLocationButton(weather: weather)
                     }
                 }
             }
@@ -74,7 +75,7 @@ struct SetupMediaStep: View {
 
     private var weatherDetail: String? {
         switch controller?.weather.status {
-        case .needsPermission?: "Needs your approximate location. Click Allow Location."
+        case .needsPermission?: "Needs your approximate location. Click Allow Location…"
         case .denied?: "Location is off for Eave in System Settings → Privacy & Security."
         case .failed?: "The forecast couldn’t load. Eave tries again later."
         case .ready?: "Showing in the Calendar module."

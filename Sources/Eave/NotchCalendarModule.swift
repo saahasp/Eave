@@ -977,6 +977,8 @@ struct NotchCalendarSettings: View {
                 set: { enabled in
                     if let weather = controller?.weather { weather.setEnabled(enabled) } else { preferences.weather = enabled }
                 }))
+                // Reads the location permission, so Allow Location… shows whenever it's needed.
+                .onAppear { if preferences.weather { controller?.weather.checkLocationAccess() } }
             if preferences.weather {
                 Picker("Temperature", selection: $preferences.weatherUnit) {
                     Text("Automatic (\(WeatherUnit.automatic.resolved(locale: .current) == .fahrenheit ? "°F" : "°C"))")
@@ -1017,26 +1019,25 @@ struct NotchCalendarSettings: View {
     }
 
     @ViewBuilder private var weatherStatus: some View {
-        switch controller?.weather.status {
-        case .needsPermission?:
-            HStack {
-                Label("Weather needs your approximate location.", systemImage: "location")
-                    .font(JFont.caption).foregroundStyle(.secondary)
-                Spacer()
-                Button("Allow Location…") { controller?.weather.requestPermission() }
-                    .help("Shows the macOS location prompt for Eave")
-            }
-        case .denied?:
-            HStack {
-                Label("Location access is off for Eave.", systemImage: "location.slash")
-                    .font(JFont.caption).foregroundStyle(.secondary)
-                Spacer()
-                Button("Open Location Settings…") {
-                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices") {
-                        NSWorkspace.shared.open(url)
-                    }
+        if let weather = controller?.weather {
+            switch weather.locationAccess {
+            case .notDetermined?, .denied?:
+                HStack {
+                    Label(weather.locationAccess == .denied ? "Location access is off for Eave."
+                                                            : "Weather needs your approximate location.",
+                          systemImage: weather.locationAccess == .denied ? "location.slash" : "location")
+                        .font(JFont.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    WeatherLocationButton(weather: weather)
                 }
+            default:
+                weatherProblem
             }
+        }
+    }
+
+    @ViewBuilder private var weatherProblem: some View {
+        switch controller?.weather.status {
         case .failed?:
             Label(controller?.weather.report == nil ? "Weather is unavailable right now." : "Couldn’t refresh. Showing the last forecast.",
                   systemImage: "exclamationmark.circle")

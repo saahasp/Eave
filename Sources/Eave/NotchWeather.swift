@@ -28,6 +28,9 @@ final class NotchWeather: NotchService {
     }
 
     private(set) var status: Status = .off
+    /// The location permission as last checked, or nil before the first check. Settings and setup read it to offer
+    /// Allow Location… or Open Location Settings… whether or not the notch is running.
+    private(set) var locationAccess: WeatherLocationAuthorization?
     /// The last forecast received, cached across launches. Read ``visibleReport(at:)`` for what may be shown.
     private(set) var report: WeatherReport?
     /// Meeting start notifications.
@@ -111,16 +114,23 @@ final class NotchWeather: NotchService {
     /// Settings → Notch → Allow Location. Brings Eave forward so macOS shows its location prompt, then reconciles with
     /// the answer. Does nothing once the person has decided; a denial is changed in System Settings.
     func requestPermission() {
-        guard location.authorization == .notDetermined else {
+        checkLocationAccess()
+        guard locationAccess == .notDetermined else {
             reconcile()
             return
         }
-        status = .needsPermission
+        if preferences.weather { status = .needsPermission }
         NSApp?.activate()
         Task {
-            _ = await location.requestAuthorization()
+            locationAccess = await location.requestAuthorization()
             reconcile()
         }
+    }
+
+    /// Re-reads the location permission without asking for it. Cheap; called when a weather control appears.
+    func checkLocationAccess() {
+        let current = location.authorization
+        if locationAccess != current { locationAccess = current }
     }
 
     /// Reconciles whenever the weather or notch preference changes. One registration at a time.
@@ -142,6 +152,7 @@ final class NotchWeather: NotchService {
 
     /// Re-reads the preferences and authorization, then starts or stops the hourly refresh.
     private func reconcile() {
+        if preferences.weather || locationAccess != nil { checkLocationAccess() }
         guard running else { return }
         let enabled = (preferences.weather, settings.enabled)
         guard enabled.0 else {
@@ -452,6 +463,35 @@ private struct NotchWeatherDropStyle: LabelStyle {
         HStack(spacing: 1) {
             configuration.icon.imageScale(.small)
             configuration.title
+        }
+    }
+}
+
+/// Allow Location… before macOS has asked, Open Location Settings… after a denial, else nothing. Shown beside each
+/// weather switch while weather is on.
+struct WeatherLocationButton: View {
+    let weather: NotchWeather
+
+    var body: some View {
+        Group {
+            switch weather.locationAccess {
+            case .notDetermined?:
+                Button("Allow Location…") { weather.requestPermission() }
+                    .help("Shows the macOS location prompt for Eave")
+            case .denied?:
+                Button("Open Location Settings…") {
+                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices") {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
+                .help("Location for Eave is off. Turn it on in System Settings → Privacy & Security → Location Services.")
+            default:
+                EmptyView()
+            }
+        }
+        .onAppear { weather.checkLocationAccess() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            weather.checkLocationAccess()
         }
     }
 }

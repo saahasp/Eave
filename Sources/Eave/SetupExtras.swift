@@ -52,7 +52,7 @@ extension SetupServices {
         case .weather:
             guard notch.calendar.weather else { return nil }
             switch notch.controller?.weather.status {
-            case .needsPermission?: return .working("Waiting for location")
+            case .needsPermission?: return .attention("Needs location")
             case .denied?: return .attention("Location is off")
             default: return .on("On")
             }
@@ -197,12 +197,17 @@ private struct SetupExtraDetail: View {
     private var weather: some View {
         let notch = services.notch
         return SetupDetailRow(text: "Uses your approximate location, about 1 km, and the free Open-Meteo forecast. macOS asks for location when you turn it on.") {
-            Toggle("Weather", isOn: Binding(get: { notch.calendar.weather }, set: { on in
-                if let weather = notch.controller?.weather { weather.setEnabled(on) } else { notch.calendar.weather = on }
-            }))
-            .labelsHidden()
-            .toggleStyle(.eaveSwitch)
-            .accessibilityLabel("Show weather")
+            HStack(spacing: JSpace.s) {
+                if notch.calendar.weather, let weather = notch.controller?.weather {
+                    WeatherLocationButton(weather: weather)
+                }
+                Toggle("Weather", isOn: Binding(get: { notch.calendar.weather }, set: { on in
+                    if let weather = notch.controller?.weather { weather.setEnabled(on) } else { notch.calendar.weather = on }
+                }))
+                .labelsHidden()
+                .toggleStyle(.eaveSwitch)
+                .accessibilityLabel("Show weather")
+            }
         }
     }
 }

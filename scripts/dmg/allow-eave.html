@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-Kv1RwwnvLB6Crn/UtPiMHCjsnDi3TuBAyxeZpJQaTaQ='">
+<title>Allow Eave</title>
+<style>
+  :root { color-scheme: light dark; --ink: #15171a; --muted: #5d6168; --card: #fff; --bg: #f4f5f7; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #f2f3f5; --muted: #a3a6ad; --card: #1d1e21; --bg: #111214; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--ink);
+         font: 16px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; }
+  main { width: min(560px, calc(100% - 40px)); padding: 36px; border-radius: 22px; background: var(--card);
+         box-shadow: 0 24px 60px -30px rgba(0,0,0,.35); }
+  h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -.02em; }
+  p { margin: 0 0 14px; color: var(--muted); }
+  ol { margin: 0 0 22px; padding-left: 22px; color: var(--muted); }
+  ol b { color: var(--ink); }
+  a.open { display: inline-block; padding: 12px 22px; border-radius: 999px; background: #0a84ff; color: #fff;
+           font-weight: 650; text-decoration: none; }
+  a.open:focus-visible { outline: 3px solid #0a84ff; outline-offset: 3px; }
+  .pane { margin-top: 26px; border-radius: 12px; overflow: hidden; background: #1e1f22; color: #e8e8ea; font-size: 13px; }
+  .bar { padding: 9px 14px; background: #2a2b2f; font-weight: 650; }
+  .body { padding: 12px; display: grid; gap: 8px; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 12px;
+         border-radius: 8px; background: #2a2b2f; }
+  .btn { padding: 3px 12px; border-radius: 6px; background: #3b3c41; font-weight: 600; box-shadow: 0 0 0 2px #0a84ff; }
+  .hint { color: #4da3ff; font-weight: 700; text-align: right; padding-right: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Allow Eave once</h1>
+  <p>macOS asks you to confirm apps that aren't from the App Store the first time. This takes a few seconds.</p>
+  <ol>
+    <li>If you haven't yet, open <b>Eave</b> from Applications and choose <b>Done</b> when macOS stops it.</li>
+    <li>Click <b>Open Privacy &amp; Security</b> below. If your browser asks, choose <b>Allow</b>.</li>
+    <li>Click <b>Open Anyway</b> next to the Eave message, then confirm with Touch ID or your password.</li>
+  </ol>
+  <a class="open" id="open" href="x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security">Open Privacy &amp; Security</a>
+  <div class="pane" aria-hidden="true">
+    <div class="bar">Privacy &amp; Security</div>
+    <div class="body">
+      <div class="row"><span>Allow applications from</span><span>App Store &amp; Known Developers</span></div>
+      <div class="row"><span>“Eave” was blocked to protect your Mac.</span><span class="btn">Open Anyway</span></div>
+      <div class="hint">↑ Click here</div>
+    </div>
+  </div>
+</main>
+<script>document.getElementById("open").click();</script>
+</body>
+</html>

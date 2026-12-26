@@ -75,3 +75,8 @@ Measured on this Mac in a debug build: the first Claude Code scan of the 30-day 
 ## Amendment: vendored Zstandard decoder
 
 The maintainer chose to read compressed Codex sessions. `Sources/CZstd` holds the decoder half of zstd 1.5.7 (BSD license): the upstream single-file `zstddeclib.c`, generated unchanged from the verified release tarball, and the release's `zstd.h` and `zstd_errors.h`. It has no compressor, no legacy formats and no assembly, is built as a SwiftPM C target that only `EaveDomain` links, and adds no network use, entitlement or runtime download. `Sources/CZstd/README.md` records the tarball checksum and how to update it. The license is in `THIRD_PARTY_NOTICES.md`.
+
+## Amendment: running agents first (2.9.1)
+
+The module leads with a one-line spending summary (today's estimated cost and tokens, with this week and month) and the running sessions and hook runs. The full usage card (period and tool pickers, sparkline, projects, models) is collapsed behind that line by default and remembered in `notch.agents.usageDetails`. With usage connected and nothing running, the module says so instead of showing the set-up help.
+
